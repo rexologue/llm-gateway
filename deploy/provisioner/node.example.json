@@ -1,0 +1,123 @@
+{
+  "node": {
+    "name": "gpu-llm-example",
+    "ipv4": "192.0.2.10"
+  },
+  "monitor_url": "https://monitor.example.invalid",
+  "state_dir": "/var/lib/gpu-deployment",
+  "volumes": {
+    "llm-gateway-models": {
+      "server": "192.0.2.20",
+      "export": "/exports/models",
+      "mount_path": "/mnt/llm-gateway/models",
+      "read_only": true,
+      "options": ["vers=4.2", "hard", "nosuid", "nodev"]
+    },
+    "llm-gateway-deploy": {
+      "server": "192.0.2.20",
+      "export": "/exports/deployments/llm-gateway/gpu-llm-example",
+      "mount_path": "/mnt/llm-gateway/deploy",
+      "read_only": true,
+      "options": ["vers=4.2", "hard", "nosuid", "nodev"]
+    },
+    "llm-gateway-images": {
+      "server": "192.0.2.20",
+      "export": "/exports/images",
+      "mount_path": "/mnt/llm-gateway/images",
+      "read_only": true,
+      "options": ["vers=4.2", "hard", "nosuid", "nodev"]
+    }
+  },
+  "stacks": [
+    {
+      "name": "llm-gateway-bootstrap",
+      "cwd": "/opt/model-projects/llm-gateway",
+      "compose_files": [
+        "/opt/model-projects/llm-gateway/bootstrap.yaml"
+      ],
+      "services": [
+        "bootstrap"
+      ],
+      "nfs_volumes": [
+        "llm-gateway-deploy",
+        "llm-gateway-images"
+      ],
+      "build": false,
+      "smoke": [],
+      "readiness": [
+        "http://127.0.0.1:9898/ready"
+      ]
+    },
+    {
+      "name": "llm-gateway",
+      "cwd": "/opt/model-projects/llm-gateway",
+      "compose_files": [
+        "/opt/model-projects/llm-gateway/docker-compose.yaml"
+      ],
+      "services": [
+        "vllm",
+        "llm-gateway",
+        "gateway-vmagent",
+        "llm-node-exporter",
+        "llm-dcgm-exporter",
+        "llm-vmagent"
+      ],
+      "depends_on": [
+        "llm-gateway-bootstrap"
+      ],
+      "nfs_volumes": [
+        "llm-gateway-models"
+      ],
+      "build": false,
+      "smoke": [
+        {
+          "argv": [
+            "docker", "compose",
+            "--project-directory", "/opt/model-projects/llm-gateway",
+            "-f", "/opt/model-projects/llm-gateway/docker-compose.yaml",
+            "--profile", "test",
+            "run", "--rm", "--no-deps", "llm-smoke-tests"
+          ],
+          "timeout": 300
+        }
+      ],
+      "readiness": [
+        "http://127.0.0.1:9900/health",
+        "http://127.0.0.1:9090/health"
+      ]
+    }
+  ],
+  "engines": [
+    {
+      "name": "llm",
+      "stack": "llm-gateway",
+      "services": [
+        "vllm"
+      ],
+      "kind": "vllm",
+      "deviceIndexes": [
+        0
+      ],
+      "models": [
+        {
+          "name": "REPLACE_WITH_SERVED_MODEL_NAME",
+          "role": "llm"
+        }
+      ],
+      "port": 9090,
+      "metricsPort": 9090,
+      "version_url": "http://127.0.0.1:9900/version",
+      "readiness": [
+        "http://127.0.0.1:9900/health",
+        "http://127.0.0.1:9090/health"
+      ]
+    }
+  ],
+  "timeouts": {
+    "command": 900,
+    "readiness": 1200,
+    "registration": 30,
+    "registration_budget": 600,
+    "probe_interval": 2
+  }
+}

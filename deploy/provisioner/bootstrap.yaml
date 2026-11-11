@@ -1,0 +1,67 @@
+# Stage 1 of a gpu-inference-provisioner deployment: bring the deployment's
+# files and images from NFS onto the machine (bootstrap.py). Stage 2,
+# docker-compose.yaml, depends on it in node.json.
+#
+# The provisioner mounts the NFS volumes of node.json before this stage starts,
+# at the fixed paths below; node.json decides which server and export they
+# come from, so nothing here names a particular NFS:
+#
+#   /mnt/llm-gateway/deploy  this deployment's directory: .env, serve_vllm.sh
+#   /mnt/llm-gateway/images  image archives named in PRELOAD_IMAGES of .env
+#
+# Nothing here needs .env: the provisioner checks this file before anything is
+# copied, so every value has a default.
+#
+# The container runs the provisioner's own image, which is on every machine the
+# provisioner runs on and carries python3 and the docker CLI.
+
+name: llm-gateway-bootstrap
+
+services:
+  bootstrap:
+    image: ${BOOTSTRAP_IMAGE:-gpu-inference-provisioner:local}
+    container_name: ${BOOTSTRAP_CONTAINER_NAME:-llm-gateway-bootstrap}
+    restart: "no"
+    entrypoint: ["python3", "-I", "/bootstrap/bootstrap.py"]
+
+    # The readiness endpoint listens on the host loopback, where the
+    # provisioner (also in the host network) probes it.
+    network_mode: host
+
+    environment:
+      BOOTSTRAP_PORT: ${BOOTSTRAP_PORT:-9898}
+      BOOTSTRAP_SERVE_SEC: ${BOOTSTRAP_SERVE_SEC:-300}
+
+    volumes:
+      - type: bind
+        source: ./bootstrap.py
+        target: /bootstrap/bootstrap.py
+        read_only: true
+        bind:
+          create_host_path: false
+
+      # Where .env and serve_vllm.sh are copied to: this directory, the project
+      # directory of the main stack.
+      - type: bind
+        source: .
+        target: /project
+
+      - type: bind
+        source: /mnt/llm-gateway/deploy
+        target: /deploy
+        read_only: true
+        bind:
+          create_host_path: false
+
+      # May stay an empty local directory when nothing is preloaded.
+      - type: bind
+        source: /mnt/llm-gateway/images
+        target: /images
+        read_only: true
+
+      # docker load into the machine's Docker.
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false

@@ -1,0 +1,267 @@
+# Stage 2 of a gpu-inference-provisioner deployment: one LLM engine with its
+# gateway, plus the machine's node and GPU metrics. Stage 1, bootstrap.yaml,
+# runs first and copies this deployment's .env and serve_vllm.sh from NFS into
+# this directory; Compose then reads .env from here on its own (node.json gives
+# this stack no env_file).
+#
+# Every ${...} has a default because the provisioner checks this file
+# (`docker compose config`) before stage 1 has run, and on a fresh machine
+# there is no .env yet. The defaults only make that check pass: images left
+# unset fall back to a `:unset` tag that cannot start, and the gateway refuses
+# to start without its .env. Nothing is built; images come from a registry or
+# from NFS archives loaded by stage 1.
+#
+# The provisioner owns the engine's lifecycle: it starts the stack, waits for
+# readiness, runs the engine smoke test and registers the engine in GPU
+# Monitor. Hence restart "no" on vllm, which the provisioner checks: an engine
+# Docker restarts on its own would serve while Monitor lists another state.
+# Everything else keeps restarting by itself.
+#
+# Model weights come from the NFS volume the provisioner mounts at
+# /mnt/llm-gateway/models (node.json); LLM_VLLM_MODEL_PATH and
+# LLM_VLLM_ADAPTER_MODEL_PATH point inside it.
+#
+# Two kinds of services live here:
+#   - per engine: vllm, llm-gateway, gateway-vmagent;
+#   - per machine: llm-node-exporter, llm-dcgm-exporter, llm-vmagent.
+
+services:
+  vllm:
+    image: ${LLM_VLLM_IMAGE:-vllm/vllm-openai:v0.30.0}
+    container_name: ${LLM_VLLM_CONTAINER_NAME:-vllm}
+    restart: "no"
+    entrypoint: ["/bin/bash", "-lc"]
+    command: ["bash /serve_vllm.sh"]
+    runtime: nvidia
+    shm_size: '2gb'
+
+    environment:
+      NVIDIA_VISIBLE_DEVICES: ${LLM_GPU_DEVICES:-all}
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/v1/models >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+    # For the provisioner's /health and /version probes only; the gateway
+    # reaches the engine over the compose network.
+    ports:
+      - "${LLM_HOST:-127.0.0.1}:${LLM_HTTP_PORT:-9900}:8000"
+
+    # Read-only and from the NFS of node.json: the provisioner verifies both.
+    # Nothing is created on the host: a missing path fails the start instead
+    # of mounting an empty directory.
+    volumes:
+      - type: bind
+        source: ${LLM_VLLM_MODEL_PATH:-/mnt/llm-gateway/models}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: ${LLM_VLLM_ADAPTER_MODEL_PATH:-/dev/null}
+        target: /adapter_model
+        read_only: true
+        bind:
+          create_host_path: false
+
+      # Copied here by stage 1.
+      - type: bind
+        source: ./serve_vllm.sh
+        target: /serve_vllm.sh
+        read_only: true
+        bind:
+          create_host_path: false
+
+    networks:
+      - llm-gateway
+
+
+  llm-gateway:
+    image: ${GATEWAY_IMAGE:-llm-gateway:unset}
+    container_name: ${GATEWAY_CONTAINER_NAME:-llm-gateway}
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/v1/models', timeout=3).read()\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+    # Not required only so that the provisioner's check passes before stage 1
+    # has copied it; without it the gateway refuses to start.
+    env_file:
+      - path: .env
+        required: false
+
+    # The backend is this stack's engine, so it is wired here, not in .env.
+    environment:
+      GATEWAY_BACKEND_BASE_URL: http://vllm:8000
+
+    ports:
+      - "${GATEWAY_HOST:-0.0.0.0}:${GATEWAY_HTTP_PORT:-9090}:8080"
+
+    # Central Loki/Tempo/Valkey/VictoriaMetrics may be addressed through the
+    # host when they run on the same machine.
+    extra_hosts:
+      - "host.docker.gateway:host-gateway"
+      - "host.docker.internal:host-gateway"
+
+    networks:
+      - llm-gateway
+
+
+  # Pushes the gateway's metrics and the engine's (proxied by the gateway on
+  # /metrics) to the central VictoriaMetrics. It neither waits on the gateway
+  # nor blocks it: while the central side is down it buffers in memory and then
+  # drops samples.
+  gateway-vmagent:
+    image: ${GATEWAY_VMAGENT_IMAGE:-victoriametrics/vmagent:v1.155.0}
+    container_name: ${GATEWAY_VMAGENT_CONTAINER_NAME:-llm-gateway-vmagent}
+    restart: unless-stopped
+
+    command:
+      - "-promscrape.config=/etc/vmagent/scrape.yaml"
+      - "-remoteWrite.url=${GATEWAY_METRICS_PUSH_URL:-}"
+      - "-remoteWrite.disableOnDiskQueue"
+      - "-remoteWrite.dropSamplesOnOverload"
+      # Written to only on graceful shutdown; RAM, so nothing lands on disk.
+      - "-remoteWrite.tmpDataPath=/vmagent-data"
+      - "-httpListenAddr=:8429"
+
+    # Only what the scrape config substitutes, not the whole .env: the gateway's
+    # Valkey password has no business in this container.
+    environment:
+      ENGINE_ID: ${GATEWAY_ENGINE_ID:-}
+      HOST_ID: ${GATEWAY_HOST_ID:-}
+
+    volumes:
+      - ./configs/gateway-vmagent.yaml:/etc/vmagent/scrape.yaml:ro
+
+    tmpfs:
+      - /vmagent-data:size=64m
+
+    networks:
+      - llm-gateway
+
+
+  # Host metrics. Runs in the host network and PID namespaces and reads the
+  # host filesystem read-only, so it reports the machine, not the container.
+  llm-node-exporter:
+    image: ${LLM_NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.12.1}
+    container_name: ${LLM_NODE_EXPORTER_CONTAINER_NAME:-llm-node-exporter}
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - "--web.listen-address=:${LLM_NODE_EXPORTER_PORT:-9100}"
+
+    volumes:
+      - /:/host:ro,rslave
+
+
+  # GPU metrics for every GPU of the machine, not only the engine's. Not
+  # published: llm-vmagent reaches it over the compose network.
+  llm-dcgm-exporter:
+    image: ${LLM_DCGM_EXPORTER_IMAGE:-nvidia/dcgm-exporter:4.8.4}
+    container_name: ${LLM_DCGM_EXPORTER_CONTAINER_NAME:-llm-dcgm-exporter}
+    restart: unless-stopped
+    runtime: nvidia
+
+    networks:
+      - llm-gateway
+
+
+  # Pushes the node and GPU metrics to the central VictoriaMetrics with the
+  # `host` label only: they belong to the machine. Same buffering as
+  # gateway-vmagent.
+  llm-vmagent:
+    image: ${LLM_VMAGENT_IMAGE:-victoriametrics/vmagent:v1.155.0}
+    container_name: ${LLM_VMAGENT_CONTAINER_NAME:-llm-vmagent}
+    restart: unless-stopped
+
+    command:
+      - "-promscrape.config=/etc/vmagent/scrape.yaml"
+      - "-remoteWrite.url=${LLM_METRICS_PUSH_URL:-}"
+      - "-remoteWrite.disableOnDiskQueue"
+      - "-remoteWrite.dropSamplesOnOverload"
+      - "-remoteWrite.tmpDataPath=/vmagent-data"
+      - "-httpListenAddr=:8429"
+
+    environment:
+      HOST_ID: ${LLM_HOST_ID:-}
+      NODE_EXPORTER_PORT: ${LLM_NODE_EXPORTER_PORT:-9100}
+
+    # node-exporter runs in the host network namespace; this reaches it there.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      - ./configs/llm-vmagent.yaml:/etc/vmagent/scrape.yaml:ro
+
+    tmpfs:
+      - /vmagent-data:size=64m
+
+    networks:
+      - llm-gateway
+
+
+  # Engine contract test, straight to vLLM. The provisioner runs it after every
+  # start with `run --rm --no-deps`, so the engine is never recreated by it.
+  llm-smoke-tests:
+    profiles: ["test"]
+    image: ${SMOKE_TESTS_IMAGE:-llm-gateway-smoke-tests:unset}
+
+    env_file:
+      - path: .env
+        required: false
+
+    environment:
+      BASE_URL: http://vllm:8000
+
+    command: ["pytest", "-q", "tests/smoke/test_backend_contract.py"]
+
+    networks:
+      - llm-gateway
+
+
+  # Gateway test: contract plus session persistence. By hand only - it writes
+  # real sessions into the central Valkey, Loki, Tempo and Monitor.
+  gateway-smoke-tests:
+    profiles: ["test"]
+    image: ${SMOKE_TESTS_IMAGE:-llm-gateway-smoke-tests:unset}
+
+    env_file:
+      - path: .env
+        required: false
+
+    environment:
+      BASE_URL: http://llm-gateway:8080
+
+    command:
+      [
+        "pytest",
+        "-q",
+        "tests/smoke/test_backend_contract.py",
+        "tests/smoke/test_gateway_sessions.py",
+      ]
+
+    networks:
+      - llm-gateway
+
+
+networks:
+  llm-gateway:
+    driver: bridge
