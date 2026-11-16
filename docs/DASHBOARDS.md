@@ -39,7 +39,7 @@ Grafana намеренно не входит в стек развёртыван�
   расширьте диапазон), а панели с деталями вызывают
   `GET /gateway/session/{session_id}` — обе через датасорс Infinity с
   относительными url.
-- Сессия отдаётся как `{schema_version: 3, metadata, messages, tools, turns}`
+- Сессия отдаётся как `{schema_version: 4, metadata, messages, tools, turns}`
   (см. раздел «Сессии» в README). Панели `Messages`, `Declared tools` и
   `Turns` вызывают `GET /gateway/session/{id}?pretty=1`, который добавляет в
   ответ `messages_pretty`/`tools_pretty`/`turns_pretty` (строки с JSON и

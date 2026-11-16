@@ -34,6 +34,16 @@ def _get_optional_int_env(name: str) -> int | None:
     return int(value)
 
 
+def _get_optional_float_env(name: str) -> float | None:
+    """Return a float environment variable when it is set and non-empty."""
+
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return None
+
+    return float(value)
+
+
 def _valkey_url_for_db(url: str, db: int) -> str:
     """Return a Valkey URL that points at the requested logical database."""
 
@@ -97,6 +107,7 @@ class Settings:
     forced_max_completion_tokens: int | None
     forced_thinking_disabled: bool
     enable_sampling_fallback_override: bool
+    tools_max_frequency_penalty: float | None
 
     # Gateway HTTP client limits.
     connect_timeout: float
@@ -184,6 +195,9 @@ class Settings:
             enable_sampling_fallback_override=_get_bool_env(
                 "GATEWAY_ENABLE_SAMPLING_FALLBACK_OVERRIDE",
                 False,
+            ),
+            tools_max_frequency_penalty=_get_optional_float_env(
+                "GATEWAY_TOOLS_MAX_FREQUENCY_PENALTY"
             ),
 
             # Gateway HTTP client limits.

@@ -63,24 +63,8 @@ WARN_DRAIN_TIMEOUT = "backend_drain_timeout"
 WARN_DRAIN_OVERSIZED = "backend_drain_oversized"
 WARN_TRANSCRIPT_NOT_SAVED = "session_transcript_not_saved"
 
-PARAMS_SNAPSHOT_KEYS = (
-    "temperature",
-    "top_p",
-    "top_k",
-    "min_p",
-    "max_completion_tokens",
-    "max_tokens",
-    "n",
-    "seed",
-    "stop",
-    "presence_penalty",
-    "frequency_penalty",
-    "tool_choice",
-    "parallel_tool_calls",
-    "response_format",
-    "chat_template_kwargs",
-    "stream_options",
-)
+# Fields of the sent body the transcript stores in blocks of their own.
+PARAMS_EXCLUDED_KEYS = frozenset({"messages", "tools"})
 
 
 @dataclass(slots=True)
@@ -125,6 +109,7 @@ class ProxyExchange:
         stream: bool = False,
         fallback_params: dict[str, Any] | None = None,
         usage_forced: bool = False,
+        overridden: dict[str, Any] | None = None,
         record_transcript: bool = False,
         track_inflight: bool = False,
     ) -> None:
@@ -140,6 +125,7 @@ class ProxyExchange:
         self.payload = payload
         self.raw_body = raw_body
         self.usage_forced = usage_forced
+        self.overridden = overridden
         self.record_transcript = record_transcript
 
         self.started_at = time.perf_counter()
@@ -702,6 +688,7 @@ class ProxyExchange:
                 finished_at=utc_now_iso(),
                 tools=tools if isinstance(tools, list) else [],
                 params=self._params_snapshot(payload),
+                overridden=self.overridden,
                 model=self.model,
                 stream=self.stream,
                 status_code=outcome.status_code,
@@ -799,20 +786,16 @@ class ProxyExchange:
         return {key: value for key, value in data.items() if value is not None}
 
 
-    def _params_snapshot(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Return the generation parameters this exchange actually used."""
+    @staticmethod
+    def _params_snapshot(payload: dict[str, Any]) -> dict[str, Any]:
+        """Return the sent body except the blocks stored on their own.
 
-        snapshot = {
-            key: payload[key] for key in PARAMS_SNAPSHOT_KEYS if key in payload
-        }
+        Everything else reaches generation, so all of it is kept, in the order
+        it was sent. What the gateway changed is recorded apart, in the turn's
+        ``overridden``.
+        """
 
-        if self.usage_forced:
-            snapshot["usage_forced_by_gateway"] = True
-
-        if self.log.fallback_params:
-            snapshot["fallback_params"] = dict(self.log.fallback_params)
-
-        return snapshot
+        return {key: value for key, value in payload.items() if key not in PARAMS_EXCLUDED_KEYS}
 
 
     def _transcript_warn_reason(self, outcome: ExchangeOutcome, result: Any) -> str | None:

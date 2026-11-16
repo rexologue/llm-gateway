@@ -106,6 +106,7 @@ class ShapedChatRequest:
     decoded_body: str
     fallback_params: dict[str, Any] | None = None
     usage_forced: bool = False
+    overridden: dict[str, Any] | None = None
 
 
 def apply_chat_payload_overrides(
@@ -115,6 +116,7 @@ def apply_chat_payload_overrides(
     forced_thinking_disabled: bool,
     enable_sampling_fallback_override: bool,
     force_stream_usage: bool = False,
+    tools_max_frequency_penalty: float | None = None,
 ) -> ShapedChatRequest:
     """Apply configured overrides before sending a chat request to the backend."""
 
@@ -131,6 +133,9 @@ def apply_chat_payload_overrides(
     if enable_sampling_fallback_override:
         fallback_params = apply_sampling_fallback_overrides(patched)
 
+    if tools_max_frequency_penalty is not None:
+        cap_tools_frequency_penalty(patched, tools_max_frequency_penalty)
+
     usage_forced = force_stream_usage and request_stream_usage(patched)
     raw_body, decoded_body = encode_payload(patched)
 
@@ -140,7 +145,61 @@ def apply_chat_payload_overrides(
         decoded_body=decoded_body,
         fallback_params=fallback_params,
         usage_forced=usage_forced,
+        overridden=payload_overrides(payload, patched),
     )
+
+
+def cap_tools_frequency_penalty(payload: dict[str, Any], cap: float) -> None:
+    """Lower ``frequency_penalty`` to ``cap`` on requests that declare tools.
+
+    The penalty counts every token already generated in this answer, including
+    the markup of a tool call. By the last argument the closing tag has been
+    written once per earlier argument and is penalized accordingly, so with a
+    high penalty the model keeps writing a free-text argument instead of
+    closing it, and the call is cut off at the token limit. Plain answers are
+    left alone: there the penalty does what the client wants.
+    """
+
+    tools = payload.get("tools")
+    if not isinstance(tools, list) or not tools:
+        return
+
+    value = payload.get("frequency_penalty")
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return
+
+    if value > cap:
+        payload["frequency_penalty"] = cap
+
+
+def payload_overrides(
+    received: Mapping[str, Any],
+    sent: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Return what the gateway changed between the received and sent payloads.
+
+    ``received`` maps every top-level field the gateway changed or removed to
+    the client's value; ``added`` lists the fields the gateway introduced.
+    Together with the sent payload this restores the client's request.
+    """
+
+    changed = {
+        key: value
+        for key, value in received.items()
+        if key not in sent or sent[key] != value
+    }
+    added = [key for key in sent if key not in received]
+
+    if not changed and not added:
+        return None
+
+    overrides: dict[str, Any] = {}
+    if changed:
+        overrides["received"] = changed
+    if added:
+        overrides["added"] = added
+
+    return overrides
 
 
 def request_stream_usage(payload: dict[str, Any]) -> bool:

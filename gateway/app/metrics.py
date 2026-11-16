@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from prometheus_client import Counter, Gauge, Histogram
 
@@ -50,6 +51,12 @@ BACKEND_DRAIN_COUNTER = Counter(
     "gateway_backend_drains_total",
     "Backend responses read to completion after the caller disconnected",
     ["outcome"],
+)
+
+REQUEST_OVERRIDE_COUNTER = Counter(
+    "gateway_request_overrides_total",
+    "Chat requests in which the gateway changed, removed or added a body field",
+    ["field", "action"],
 )
 
 SESSION_REQUEST_COUNTER = Counter(
@@ -365,6 +372,23 @@ class GatewayMetrics:
 
         if warn_reason is not None:
             SESSION_WRITE_WARN_COUNTER.labels(warn_reason=warn_reason).inc()
+
+
+    def request_overrides(self, overridden: dict[str, Any] | None) -> None:
+        """Record which body fields the gateway rewrote in one chat request.
+
+        Only the gateway's own overrides reach this, so the field label is
+        bounded by the code, not by what clients send.
+        """
+
+        if not overridden:
+            return
+
+        for name in overridden.get("received") or {}:
+            REQUEST_OVERRIDE_COUNTER.labels(field=name, action="changed").inc()
+
+        for name in overridden.get("added") or []:
+            REQUEST_OVERRIDE_COUNTER.labels(field=name, action="added").inc()
 
 
     def backend_drain(self, outcome: str) -> None:

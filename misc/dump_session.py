@@ -30,7 +30,7 @@ import httpx
 
 DEFAULT_BASE_URL = "http://127.0.0.1:9090"
 SESSION_ROUTE = "/gateway/session"
-SCHEMA_VERSION = 3
+SCHEMA_VERSIONS = (3, 4)
 SYSTEM_PREVIEW_CHARS = 160
 
 
@@ -66,7 +66,7 @@ def fetch_session(
 def render_transcript(record: dict[str, Any], *, full_system: bool = False) -> str:
     """Render the stored session as a readable dialog, turn by turn."""
 
-    if record.get("schema_version") != SCHEMA_VERSION:
+    if record.get("schema_version") not in SCHEMA_VERSIONS:
         return (
             f"schema_version={record.get('schema_version')!r}: this record was written "
             "by an older gateway; dump it as JSON instead of --transcript."
@@ -99,6 +99,9 @@ def render_transcript(record: dict[str, Any], *, full_system: bool = False) -> s
         names = ", ".join(_tool_name(tool) for tool in _as_list(declaration))
         lines.append(f"  tools {digest[:8]}: {names}")
 
+    # Messages are stored exactly as sent, so the model's answer and the copy
+    # the client echoes back next turn can differ in key order or empty
+    # fields. The dialog is printed once per message as the reader sees it.
     shown: set[str] = set()
 
     for position, turn in enumerate(turns, start=1):
@@ -107,15 +110,16 @@ def render_transcript(record: dict[str, Any], *, full_system: bool = False) -> s
         lines.append(_turn_header(position, entry))
 
         for digest in _as_list(entry.get("input")):
-            if digest in shown:
+            seen_as = _canonical(messages.get(digest))
+            if seen_as in shown:
                 continue
 
-            shown.add(digest)
+            shown.add(seen_as)
             lines.extend(_render_message(digest, messages.get(digest), full_system=full_system))
 
         output = entry.get("output")
         if output is not None:
-            shown.add(output)
+            shown.add(_canonical(messages.get(output)))
             lines.extend(
                 _render_message(output, messages.get(output), full_system=full_system, answer=True)
             )
@@ -127,6 +131,23 @@ def render_transcript(record: dict[str, Any], *, full_system: bool = False) -> s
             lines.extend(_render_message(digest, messages.get(digest), full_system=full_system))
 
     return "\n".join(lines)
+
+
+def _canonical(message: Any) -> str:
+    """Return a message in the form two copies of it agree on.
+
+    Keys are sorted and empty fields dropped. Used only to decide what to
+    print; the stored record is never normalized.
+    """
+
+    if isinstance(message, dict):
+        message = {
+            key: value
+            for key, value in message.items()
+            if value is not None and value != [] and value != {}
+        }
+
+    return json.dumps(message, ensure_ascii=False, sort_keys=True)
 
 
 def _turn_header(position: int, turn: dict[str, Any]) -> str:
@@ -150,6 +171,11 @@ def _turn_header(position: int, turn: dict[str, Any]) -> str:
             parts.append(f"{label}={value:.3f}")
 
     parts.append(str(turn.get("delivery")))
+
+    overridden = _as_dict(turn.get("overridden"))
+    changed = [*_as_dict(overridden.get("received")), *_as_list(overridden.get("added"))]
+    if changed:
+        parts.append(f"overridden={','.join(changed)}")
 
     if turn.get("truncated"):
         parts.append("TRUNCATED")

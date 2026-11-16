@@ -108,9 +108,11 @@ def create_router() -> APIRouter:
                 forced_thinking_disabled=settings.forced_thinking_disabled,
                 enable_sampling_fallback_override=settings.enable_sampling_fallback_override,
                 force_stream_usage=settings.force_stream_usage,
+                tools_max_frequency_penalty=settings.tools_max_frequency_penalty,
             )
             payload = shaped.payload
             raw_body = shaped.raw_body
+            state.metrics.request_overrides(shaped.overridden)
 
         exchange = ProxyExchange(
             state=state,
@@ -126,6 +128,7 @@ def create_router() -> APIRouter:
             stream=bool(payload.get("stream")) if isinstance(payload, dict) else False,
             fallback_params=shaped.fallback_params if shaped else None,
             usage_forced=shaped.usage_forced if shaped else False,
+            overridden=shaped.overridden if shaped else None,
             record_transcript=True,
             track_inflight=True,
         )

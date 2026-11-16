@@ -11,7 +11,13 @@ The store keeps what was observed and nothing it would have to infer. Every
 message that crossed the gateway - the client's history, a tool result, the
 model's answer - is stored once under the hash of its exact JSON, and a turn is
 the ordered list of hashes the client sent plus the hash of what the model
-answered. The client may resend the whole history, trim it, rewrite the system
+answered.
+
+The input of a turn is stored exactly as the gateway sent it to the backend:
+key order is kept and no field is dropped, because both reach the chat template
+and so the prompt. A stored turn therefore replays byte for byte as far as
+generation is concerned. The params block holds the rest of that request body,
+and ``overridden`` holds what the client had sent before the gateway rewrote it. The client may resend the whole history, trim it, rewrite the system
 prompt, or drop tool calls it already handled; none of that needs reconciling,
 because nothing is merged. Rebuilding a readable dialog is the reader's job.
 
@@ -46,7 +52,7 @@ from app.tracing import (
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(TRACER_NAME)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 HASH_HEX_CHARS = 32
 
 DELIVERY_COMPLETE = "complete"
@@ -61,8 +67,11 @@ TOTAL_FIELDS = ("requests", "failed_requests", "prompt_tokens", "completion_toke
 class SessionExchange:
     """One completed proxy exchange, ready to be appended to its session.
 
-    ``messages`` is the history exactly as the client sent it, and ``turn`` is
-    what the backend answered. A failed exchange carries ``error`` and no turn:
+    ``messages``, ``tools`` and ``params`` are the request exactly as the
+    gateway sent it to the backend, and ``turn`` is what the backend answered.
+    ``overridden`` lists what the client had sent before the gateway rewrote
+    the request: the original value of every changed field, and under
+    ``added`` the fields the gateway introduced. A failed exchange carries ``error`` and no turn:
     it still belongs in the record, because a dialog that broke is part of what
     happened.
     """
@@ -74,6 +83,7 @@ class SessionExchange:
     finished_at: str
     tools: list[Any] = field(default_factory=list)
     params: dict[str, Any] = field(default_factory=dict)
+    overridden: dict[str, Any] | None = None
     model: str | None = None
     stream: bool = False
     status_code: int | None = None
@@ -117,14 +127,16 @@ class SessionKeys:
 
 
 def content_hash(value: Any) -> tuple[str, bytes]:
-    """Return the content address of a JSON value and its canonical encoding.
+    """Return the content address of a JSON value and its encoding.
 
-    Keys are sorted so the same message always hashes the same, whichever order
-    a client serialized it in. Beyond ``compact_message`` nothing is
-    normalized: a message that differs in any set field is a different message.
+    Nothing is normalized, key order included: the order of a tool schema's
+    properties is the order the model is made to fill them in, so two values
+    that differ only in key order are two different requests to the model.
+    Readers that want to match an answer with its echo compare a normalized
+    form themselves.
     """
 
-    encoded = orjson.dumps(value, option=orjson.OPT_SORT_KEYS)
+    encoded = orjson.dumps(value)
 
     return hashlib.sha256(encoded).hexdigest()[:HASH_HEX_CHARS], encoded
 
@@ -132,10 +144,10 @@ def content_hash(value: Any) -> tuple[str, bytes]:
 def compact_message(message: Any) -> Any:
     """Drop the fields of a message that carry no value.
 
-    Backends fill a non-streamed answer with ``"refusal": null``,
-    ``"tool_calls": []`` and the like, while a client echoing that answer back
-    usually sends only what is set. Both are the same message, and dropping the
-    empty fields lets them share one hash. Anything with a value is kept as is.
+    Applied only to the answer the gateway assembled from the backend's
+    response, never to input: backends fill a non-streamed answer with
+    ``"refusal": null``, ``"tool_calls": []`` and the like, which nobody sent.
+    Anything with a value is kept as is.
     """
 
     if not isinstance(message, dict):
@@ -154,9 +166,12 @@ def build_turn(exchange: SessionExchange) -> TurnBlocks:
     messages: dict[str, bytes] = {}
 
     def address(message: Any) -> str:
-        digest, encoded = content_hash(compact_message(message))
+        digest, encoded = content_hash(message)
         messages[digest] = encoded
         return digest
+
+    def address_answer(message: Any) -> str:
+        return address(compact_message(message))
 
     tools: dict[str, bytes] = {}
     tools_hash: str | None = None
@@ -169,6 +184,7 @@ def build_turn(exchange: SessionExchange) -> TurnBlocks:
     choices = turn.choices if turn is not None else []
 
     entry: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
         "request_id": exchange.request_id,
         "started_at": exchange.started_at,
         "finished_at": exchange.finished_at,
@@ -178,7 +194,7 @@ def build_turn(exchange: SessionExchange) -> TurnBlocks:
         "params": exchange.params,
         "tools": tools_hash,
         "input": [address(message) for message in exchange.messages],
-        "output": address(choices[0].message) if choices else None,
+        "output": address_answer(choices[0].message) if choices else None,
         "finish_reason": turn.finish_reason if turn is not None else None,
         "usage": turn.usage if turn is not None else None,
         "ttft_sec": exchange.ttft_sec,
@@ -193,11 +209,14 @@ def build_turn(exchange: SessionExchange) -> TurnBlocks:
         entry["extra_outputs"] = [
             {
                 "index": choice.index,
-                "output": address(choice.message),
+                "output": address_answer(choice.message),
                 "finish_reason": choice.finish_reason,
             }
             for choice in choices[1:]
         ]
+
+    if exchange.overridden:
+        entry["overridden"] = exchange.overridden
 
     if turn is not None and turn.truncated:
         entry["truncated"] = True

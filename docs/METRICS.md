@@ -82,6 +82,17 @@ VictoriaMetrics из `deploy/observability` (см.
 - Записывается для потоковых ответов, когда обнаружен первый непустой чанк.
 - Метки: `route`, `method`, `stream`, `model`, `status_family`, `result`.
 
+`gateway_request_overrides_total`
+
+- Счётчик полей тела чат-запроса, которые шлюз изменил перед отправкой
+  бэкенду: принудительный `max_completion_tokens`, отключение thinking,
+  замена некорректных значений сэмплирования, потолок `frequency_penalty` для
+  запросов с инструментами, `stream_options.include_usage`.
+- `action=changed` — поле было у клиента и изменено или удалено;
+  `action=added` — поле добавил шлюз.
+- Исходные значения пишутся в ход сессии (`overridden`).
+- Метки: `field`, `action`.
+
 `gateway_session_requests_total`
 
 - Счётчик запросов `/v1/chat/completions` с классификацией по сессии.

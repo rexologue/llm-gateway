@@ -82,7 +82,13 @@ def exchange(
 
 
 def h(value: Any) -> str:
-    """Return the hash a value is stored under."""
+    """Return the hash an input value is stored under: exactly as sent."""
+
+    return content_hash(value)[0]
+
+
+def h_answer(value: Any) -> str:
+    """Return the hash the model's answer is stored under: empty fields dropped."""
 
     return content_hash(compact_message(value))[0]
 
@@ -117,16 +123,38 @@ def stored(*exchanges: SessionExchange) -> dict[str, Any]:
     )
 
 
-def test_hash_ignores_key_order_but_not_content() -> None:
-    """The same message hashes the same however it was serialized."""
+def test_input_is_stored_exactly_as_sent() -> None:
+    """Key order and empty fields reach the prompt, so the store keeps both."""
 
-    assert h({"role": "user", "content": "да"}) == h({"content": "да", "role": "user"})
-    assert h(user("да")) != h(user("Да"))
-    assert h(assistant("a1")) != h({**assistant("a1"), "reasoning_content": "думаю"})
+    reordered = {"content": "да", "role": "user"}
+    with_null = {"role": "assistant", "content": None, "tool_calls": [{"id": "c1"}]}
+
+    blocks = build_turn(exchange([user("да"), reordered, with_null], turn=turn_of("a1")))
+
+    assert h(user("да")) != h(reordered)
+    assert blocks.entry["input"] == [h(user("да")), h(reordered), h(with_null)]
+    assert blocks.messages[h(reordered)] == orjson.dumps(reordered)
+    assert orjson.loads(blocks.messages[h(with_null)]) == with_null
 
 
-def test_empty_fields_do_not_split_one_message_in_two() -> None:
-    """A backend answer full of nulls and its echo without them are one message."""
+def test_tool_schema_property_order_is_kept() -> None:
+    """Under strict tools the property order is the order the model fills them."""
+
+    def declaration(*names: str) -> list[dict[str, Any]]:
+        properties = {name: {"type": "string"} for name in names}
+        return [{"type": "function", "function": {"name": "check_address",
+                                                  "parameters": {"type": "object", "properties": properties}}}]
+
+    sent = declaration("phone", "callId", "address_raw")
+    blocks = build_turn(exchange([user("u1")], turn=turn_of("a1"), tools=sent))
+    kept = orjson.loads(blocks.tools[blocks.entry["tools"]])
+
+    assert list(kept[0]["function"]["parameters"]["properties"]) == ["phone", "callId", "address_raw"]
+    assert h(sent) != h(declaration("address_raw", "callId", "phone"))
+
+
+def test_answer_drops_empty_fields_the_backend_filled_in() -> None:
+    """The answer was assembled by the gateway, nobody sent its nulls."""
 
     from_backend = {
         "role": "assistant",
@@ -135,15 +163,27 @@ def test_empty_fields_do_not_split_one_message_in_two() -> None:
         "tool_calls": [],
         "reasoning_content": None,
     }
-    echoed = {"content": "a1", "role": "assistant"}
 
-    first = build_turn(exchange([user("u1")], turn=ChatResponseReader.turn_from_body(
+    blocks = build_turn(exchange([user("u1")], turn=ChatResponseReader.turn_from_body(
         orjson.dumps({"choices": [{"index": 0, "message": from_backend, "finish_reason": "stop"}]})
     )))
-    second = build_turn(exchange([user("u1"), echoed, user("u2")], turn=turn_of("a2")))
 
-    assert first.entry["output"] == second.entry["input"][1]
-    assert orjson.loads(first.messages[first.entry["output"]]) == echoed
+    assert orjson.loads(blocks.messages[blocks.entry["output"]]) == {"role": "assistant", "content": "a1"}
+
+
+def test_params_and_overrides_are_recorded() -> None:
+    """The sent body beyond messages and tools, and what the client had sent."""
+
+    params = {"model": "m", "temperature": 0.3, "frequency_penalty": 0.3, "user": "x"}
+    overridden = {"received": {"frequency_penalty": 1.0}, "added": ["max_completion_tokens"]}
+
+    plain = build_turn(exchange([user("u1")], turn=turn_of("a1"), params=params))
+    rewritten = build_turn(exchange([user("u1")], turn=turn_of("a1"), params=params, overridden=overridden))
+
+    assert plain.entry["params"] == params
+    assert "overridden" not in plain.entry
+    assert rewritten.entry["overridden"] == overridden
+    assert rewritten.entry["schema_version"] == SCHEMA_VERSION
 
 
 def test_turn_references_input_and_output_by_hash() -> None:
@@ -283,7 +323,8 @@ def test_tool_calls_the_client_dropped_stay_in_the_session() -> None:
 
     assert h(call) in session["messages"]
     assert h(result) in session["messages"]
-    assert session["turns"][0]["output"] == h(call)
+    assert session["turns"][0]["output"] == h_answer(call)
+    assert h_answer(call) != h(call)
 
 
 def test_turns_read_back_in_start_order() -> None:
