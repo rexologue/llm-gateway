@@ -8,8 +8,13 @@ services:
     runtime: nvidia
     shm_size: '2gb'
 
+    environment:
+      # Read by serve_vllm.sh as API_KEY.
+      LLM_API_KEY: ${LLM_API_KEY:-}
+
+    # /health, not /v1/models: vLLM does not ask for the API key there.
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/v1/models >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -41,6 +46,8 @@ services:
 
     environment:
       BASE_URL: http://vllm:8000
+      # Straight to the engine, so it needs the engine key.
+      SMOKE_API_KEY: ${LLM_API_KEY:-}
 
     # The backend speaks only the OpenAI-compatible contract; session
     # persistence is a gateway feature and is verified by the gateway stack.

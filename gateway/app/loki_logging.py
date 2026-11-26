@@ -7,9 +7,12 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from app.http_utils import SENSITIVE_KEYS, parse_json_maybe, sanitize_headers, utc_now_iso
-from app.route_paths import CHAT_COMPLETIONS_ROUTE
+from app.route_paths import CHAT_COMPLETIONS_ROUTE, REJECTED_ROUTE_LABEL
 from app.tools.loki import LokiEventPublisher
 from app.tracing import current_trace_context
+
+# Longest caller path or query string kept in a rejected-request event.
+REJECTED_PATH_MAX_CHARS = 512
 
 
 @dataclass(slots=True)
@@ -27,6 +30,7 @@ class LokiRequestContext:
     raw_body: bytes
     payload: Any | None
     fallback_params: Mapping[str, Any] | None
+    client_ip: str | None = None
 
 
     async def request(self) -> None:
@@ -117,6 +121,7 @@ class GatewayLokiLogger:
         raw_body: bytes,
         payload: Any | None,
         fallback_params: Mapping[str, Any] | None = None,
+        client_ip: str | None = None,
     ) -> LokiRequestContext:
         """Bind repeated request metadata once for later request/response/error logs."""
 
@@ -132,6 +137,7 @@ class GatewayLokiLogger:
             raw_body=raw_body,
             payload=payload,
             fallback_params=fallback_params,
+            client_ip=client_ip,
         )
 
 
@@ -148,6 +154,7 @@ class GatewayLokiLogger:
             self._compact(
                 {
                     "body_bytes": len(context.raw_body),
+                    "client_ip": context.client_ip,
                     **self._request_header_summary(context.headers_in),
                     "tool_call_count": self._tool_call_count(context.payload),
                     "messages_count": self._messages_count(context.payload),
@@ -276,6 +283,41 @@ class GatewayLokiLogger:
         )
 
         await self._submit(event)
+
+
+    async def log_rejected(
+        self,
+        *,
+        method: str,
+        path: str,
+        query: str,
+        status_code: int,
+        reason: str,
+        client_ip: str | None,
+        headers: Mapping[str, str],
+    ) -> None:
+        """Write one event for a request the gateway refused to proxy.
+
+        The stream label is a fixed ``rejected`` route: a caller-controlled path
+        as a label would let any scanner mint streams. The path itself, cut to a
+        bounded length, goes into the event body.
+        """
+
+        event = {
+            "level": "warn",
+            "bucket": "request_rejected",
+            "event_type": "rejected",
+            "route": REJECTED_ROUTE_LABEL,
+            "method": method,
+            "status_code": status_code,
+            "warn_reason": reason,
+            "path": path[:REJECTED_PATH_MAX_CHARS],
+            "query": query[:REJECTED_PATH_MAX_CHARS] or None,
+            "client_ip": client_ip,
+            **self._request_header_summary(headers),
+        }
+
+        await self._submit(self._compact(event))
 
 
     async def _submit(self, event: dict[str, Any]) -> None:

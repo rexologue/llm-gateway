@@ -59,6 +59,12 @@ REQUEST_OVERRIDE_COUNTER = Counter(
     ["field", "action"],
 )
 
+REJECTED_REQUEST_COUNTER = Counter(
+    "gateway_rejected_requests_total",
+    "Requests the gateway answered itself because their route is not proxied",
+    ["method", "reason"],
+)
+
 SESSION_REQUEST_COUNTER = Counter(
     "gateway_session_requests_total",
     "Total session-aware chat completion requests processed by the gateway",
@@ -389,6 +395,16 @@ class GatewayMetrics:
 
         for name in overridden.get("added") or []:
             REQUEST_OVERRIDE_COUNTER.labels(field=name, action="added").inc()
+
+
+    def rejected_request(self, *, method: str, reason: str) -> None:
+        """Record one request refused before it reached the backend.
+
+        The path is not a label: it is whatever the caller sent. ``method`` is
+        bounded by the methods the catch-all route is registered for.
+        """
+
+        REJECTED_REQUEST_COUNTER.labels(method=method, reason=reason).inc()
 
 
     def backend_drain(self, outcome: str) -> None:

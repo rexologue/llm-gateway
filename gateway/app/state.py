@@ -102,6 +102,7 @@ def create_app_state(settings: Settings) -> AppState:
     backend = OpenAICompatibleBackend(
         base_url=settings.backend_base_url,
         http=http_client,
+        api_key=settings.backend_api_key,
     )
     metrics = GatewayMetrics()
     loki_publisher = LokiEventPublisher(

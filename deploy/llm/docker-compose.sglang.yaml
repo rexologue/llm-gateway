@@ -9,8 +9,13 @@ services:
     ipc: host
     shm_size: ${LLM_SGLANG_SHM_SIZE}
 
+    environment:
+      # Read by serve_sglang.sh as API_KEY.
+      LLM_API_KEY: ${LLM_API_KEY:-}
+
+    # /health, not /v1/models: it answers without the API key.
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:30000/v1/models >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:30000/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 60
@@ -42,6 +47,8 @@ services:
 
     environment:
       BASE_URL: http://sglang:30000
+      # Straight to the engine, so it needs the engine key.
+      SMOKE_API_KEY: ${LLM_API_KEY:-}
 
     # The backend speaks only the OpenAI-compatible contract; session
     # persistence is a gateway feature and is verified by the gateway stack.

@@ -28,14 +28,20 @@ from app.http_utils import (
     request_id_from_headers,
     session_id_from_headers,
 )
+from app.proxy_routes import (
+    CATCH_ALL_METHODS,
+    REJECT_METHOD_NOT_ALLOWED,
+    REJECT_UNKNOWN_ROUTE,
+    ProxyDecision,
+    resolve_proxy_route,
+)
 from app.route_paths import (
     CHAT_COMPLETIONS_ROUTE,
     GATEWAY_METRICS_ROUTE,
-    GENERIC_V1_PROXY_ROUTE,
     HEALTH_ROUTE,
     METRICS_ROUTE,
+    PROXY_CATCH_ALL_ROUTE,
     ROOT_ROUTE,
-    V1_ROUTE_PREFIX,
 )
 from app.state import AppState
 
@@ -131,6 +137,7 @@ def create_router() -> APIRouter:
             overridden=shaped.overridden if shaped else None,
             record_transcript=True,
             track_inflight=True,
+            client_ip=client_ip_of(request),
         )
         await exchange.open()
 
@@ -162,17 +169,48 @@ def create_router() -> APIRouter:
         )
 
 
-    @router.api_route(
-        GENERIC_V1_PROXY_ROUTE,
-        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    )
-    async def generic_v1_proxy(full_path: str, request: Request) -> Response:
-        """Proxy every other ``/v1/*`` route with the same terminal records."""
+    @router.get(ROOT_ROUTE)
+    async def root() -> PlainTextResponse:
+        """Return a tiny human-readable status page for manual checks."""
+
+        return PlainTextResponse("OpenAI-compatible gateway is up")
+
+    return router
+
+
+def create_proxy_router() -> APIRouter:
+    """Create the catch-all router that proxies only allowlisted backend routes.
+
+    It claims every path, so it must be included after all other routers:
+    anything they did not match lands here and is either proxied as an
+    allowlisted route or rejected without touching the backend.
+    """
+
+    router = APIRouter()
+
+
+    @router.api_route(PROXY_CATCH_ALL_ROUTE, methods=list(CATCH_ALL_METHODS))
+    async def allowlisted_proxy(full_path: str, request: Request) -> Response:
+        """Proxy one allowlisted route with the same terminal records as chat."""
 
         state = _get_state(request.app)
         settings = state.settings
-        route = f"{V1_ROUTE_PREFIX}/{full_path}"
         method = request.method.upper()
+        # The decoded path exactly as the server parsed it: no dot-segment
+        # resolution, no slash merging, so ``/v1/../x`` is compared as written.
+        decision = resolve_proxy_route(
+            request.scope["path"],
+            method,
+            settings.proxy_routes,
+        )
+
+        # Branch: the path is not on the allowlist, or the method is not one an
+        # allowlisted route takes. The gateway answers itself; the backend never
+        # sees the request, and the caller's path stays out of every label.
+        if decision.route is None:
+            return await _reject(state, request, decision)
+
+        route = decision.route
         raw_body = await request.body()
         headers_in = dict(request.headers.items())
         request_id = request_id_from_headers(headers_in)
@@ -196,6 +234,7 @@ def create_router() -> APIRouter:
             raw_body=raw_body,
             payload=payload,
             model=model_label(payload if isinstance(payload, dict) else None),
+            client_ip=client_ip_of(request),
         )
         await exchange.open()
 
@@ -209,14 +248,45 @@ def create_router() -> APIRouter:
             params=request.query_params,
         )
 
-
-    @router.get(ROOT_ROUTE)
-    async def root() -> PlainTextResponse:
-        """Return a tiny human-readable status page for manual checks."""
-
-        return PlainTextResponse("OpenAI-compatible gateway is up")
-
     return router
+
+
+def client_ip_of(request: Request) -> str | None:
+    """Return the peer address of the connection, as the gateway sees it.
+
+    ``X-Forwarded-For`` is not consulted: nothing in front of the gateway sets
+    it, so any value there was written by the caller.
+    """
+
+    return request.client.host if request.client else None
+
+
+async def _reject(state: AppState, request: Request, decision: ProxyDecision) -> Response:
+    """Answer a request the gateway does not proxy, and leave a trace of it."""
+
+    method = request.method.upper()
+    reason = decision.reason or REJECT_UNKNOWN_ROUTE
+    state.metrics.rejected_request(method=method, reason=reason)
+    await state.loki.log_rejected(
+        method=method,
+        path=request.scope["path"],
+        query=request.url.query,
+        status_code=decision.status_code,
+        reason=reason,
+        client_ip=client_ip_of(request),
+        headers=request.headers,
+    )
+
+    return JSONResponse(
+        {"error": {"message": REJECT_MESSAGES[reason], "code": decision.status_code}},
+        status_code=decision.status_code,
+    )
+
+
+REJECT_MESSAGES = {
+    REJECT_UNKNOWN_ROUTE: "Not Found",
+    REJECT_METHOD_NOT_ALLOWED: "Method Not Allowed",
+}
 
 
 def _get_state(app: FastAPI) -> AppState:

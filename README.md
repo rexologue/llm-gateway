@@ -180,12 +180,25 @@ Smoke-тесты разделены на два набора:
 - `POST /v1/chat/completions`
 - потоковые ответы в OpenAI-совместимом формате SSE при `stream=true`
 
-Обобщённое проксирование поддерживает также маршруты вида:
+Кроме него шлюз проксирует только маршруты из белого списка
+`GATEWAY_PROXY_ROUTES` — точное совпадение пути, методы `GET` и `POST`. По
+умолчанию это:
 
 - `GET /v1/models`
-- `POST /v1/completions`
-- `POST /v1/embeddings`
-- любой другой маршрут `/v1/*`, поддерживаемый бэкендом
+- `POST /tokenize`
+- `POST /detokenize`
+
+Любой другой путь шлюз отклоняет сам (404, для другого метода — 405), не
+обращаясь к бэкенду, и считает в `gateway_rejected_requests_total`. Раньше
+шлюз склеивал путь клиента с адресом бэкенда, а httpx схлопывал `..`, поэтому
+`/v1/../scale_elastic_ep` доходил до служебного API vLLM. Адрес бэкенда теперь
+строится из записи белого списка, а не из пути запроса.
+
+Если задан `GATEWAY_BACKEND_API_KEY`, шлюз сам ставит этот ключ в каждый
+проксируемый запрос, а `Authorization` клиента не передаёт. vLLM проверяет
+`--api-key` только для `/v1`, `/v2`, `/inference` и `/cohere`: `/tokenize`,
+`/health`, `/metrics` и служебные маршруты на порту движка открыты и с ключом,
+поэтому сам порт должен быть закрыт от сети (`LLM_HOST=127.0.0.1`).
 
 ## Важные переменные окружения
 
@@ -193,6 +206,8 @@ Smoke-тесты разделены на два набора:
 | --- | --- | --- |
 | `GATEWAY_HOST` | Адрес хоста, используемый Compose при привязке портов | `0.0.0.0` |
 | `GATEWAY_BACKEND_BASE_URL` | Базовый URL OpenAI-совместимого бэкенда | `http://host.docker.gateway:9900` |
+| `GATEWAY_BACKEND_API_KEY` | Ключ движка (`--api-key` vLLM). Шлюз ставит его в каждый запрос к бэкенду вместо `Authorization` клиента | не задано |
+| `GATEWAY_PROXY_ROUTES` | Маршруты бэкенда, которые шлюз проксирует помимо `/v1/chat/completions`: точные пути через запятую. Пустая строка — ни одного | `/v1/models,/tokenize,/detokenize` |
 | `GATEWAY_FORCED_MAX_COMPLETION_TOKENS` | Опциональное принудительное `max_completion_tokens` для чат-запросов | не задано |
 | `GATEWAY_FORCED_THINKING_DISABLED` | Принудительно выставлять `chat_template_kwargs.enable_thinking=false` в JSON-теле запроса | `false` |
 | `GATEWAY_ENABLE_SAMPLING_FALLBACK_OVERRIDE` | Заменять некорректные параметры сэмплирования в чат-запросах безопасными резервными значениями | `false` |
@@ -334,13 +349,17 @@ hash-tag. `GET /gateway/session/{id}` отдаёт их как есть, пок�
 Корзины (buckets) событий в Loki:
 
 - `request_generation` — запросы к `/v1/chat/completions`;
-- `request_non_generation` — прочие запросы `/v1/*`;
+- `request_non_generation` — прочие проксируемые запросы (белый список);
+- `request_rejected` — запросы, отклонённые шлюзом: метка `route="rejected"`,
+  путь клиента, `client_ip` и User-Agent — в теле события;
 - `response_generation` — ответы `/v1/chat/completions`, содержащие ответ модели;
 - `response_non_generation` — все остальные ответы бэкенда;
 - `gateway_error` — сбои, произошедшие до того, как появился ответ бэкенда.
 
 События запросов и ответов включают `request_id`, опциональный `session_id`,
-`session_first_request`, `trace_id` и `span_id`.
+`session_first_request`, `trace_id` и `span_id`. События запросов включают
+`client_ip` — адрес соединения, как его видит шлюз (`X-Forwarded-For` не
+читается: перед шлюзом нет прокси, который бы его ставил).
 События запросов генерации включают очищенный `request_json` без тел сообщений,
 `tool_call_count` и `fallback_params`, когда некорректные значения сэмплирования
 были заменены.

@@ -112,6 +112,7 @@ class ProxyExchange:
         overridden: dict[str, Any] | None = None,
         record_transcript: bool = False,
         track_inflight: bool = False,
+        client_ip: str | None = None,
     ) -> None:
         """Bind everything one exchange needs to describe itself later."""
 
@@ -143,6 +144,7 @@ class ProxyExchange:
             raw_body=raw_body,
             payload=payload,
             fallback_params=fallback_params,
+            client_ip=client_ip,
         )
         self.metrics = state.metrics.context(
             route=route,

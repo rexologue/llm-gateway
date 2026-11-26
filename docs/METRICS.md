@@ -93,6 +93,16 @@ VictoriaMetrics из `deploy/observability` (см.
 - Исходные значения пишутся в ход сессии (`overridden`).
 - Метки: `field`, `action`.
 
+`gateway_rejected_requests_total`
+
+- Счётчик запросов, на которые шлюз ответил сам, не обращаясь к бэкенду:
+  путь не входит в белый список `GATEWAY_PROXY_ROUTES`
+  (`reason=unknown_route`, ответ 404) или метод не `GET`/`POST`
+  (`reason=method_not_allowed`, ответ 405).
+- Путь в метки не попадает — он задаётся клиентом; он есть в событии Loki
+  `bucket=request_rejected`.
+- Метки: `method`, `reason`.
+
 `gateway_session_requests_total`
 
 - Счётчик запросов `/v1/chat/completions` с классификацией по сессии.

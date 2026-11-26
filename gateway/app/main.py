@@ -7,7 +7,7 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
-from app.routes import create_router
+from app.routes import create_proxy_router, create_router
 from app.session_routes import create_session_router
 from app.settings import Settings
 from app.state import create_app_state
@@ -46,6 +46,8 @@ def create_app() -> FastAPI:
     configure_tracing(application, settings)
     application.include_router(create_router())
     application.include_router(create_session_router())
+    # Last: it claims every path the routers above did not.
+    application.include_router(create_proxy_router())
 
     return application
 
