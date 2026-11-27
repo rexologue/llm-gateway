@@ -12,13 +12,18 @@ services:
       # Read by serve_vllm.sh as API_KEY.
       LLM_API_KEY: ${LLM_API_KEY:-}
 
-    # /health, not /v1/models: vLLM does not ask for the API key there.
+    # /v1/models with the engine key: healthy means the OpenAI API answers
+    # and accepts the key the gateway sends, not just that the engine is up.
+    # With no key set the header is empty and vLLM ignores it.
+    # start_period covers weight loading, CUDA graph capture and warmup
+    # (about 7 min from local disk, 12+ min from NFS); failures inside it do
+    # not count, and the first success marks the container healthy at once.
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $${LLM_API_KEY}\" http://127.0.0.1:8000/v1/models >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 30
-      start_period: 30s
+      start_period: 20m
 
     ports:
       - "${LLM_HOST}:${LLM_HTTP_PORT}:8000"
