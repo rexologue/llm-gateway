@@ -24,6 +24,7 @@ from smoke_common import (
     TOOL_NAME,
     WEATHER_TOOL,
     assistant_choice_message,
+    auth_headers,
     chat_payload,
     fetch_session,
     post_chat,
@@ -147,7 +148,7 @@ def test_session_list_reports_the_session() -> None:
 
     assert response.status_code == 200, response.text
 
-    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC, headers=auth_headers()) as client:
         listing = client.get("/gateway/session_list")
 
     assert listing.status_code == 200, listing.text
@@ -179,7 +180,7 @@ def test_session_list_filters_by_period() -> None:
         assert reply.status_code == 200, reply.text
         return {entry.get("session_id") for entry in reply.json() if isinstance(entry, dict)}
 
-    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC, headers=auth_headers()) as client:
         around = listed(client, now_ms - hour_ms, now_ms + hour_ms)
         before = listed(client, now_ms - 3 * hour_ms, now_ms - 2 * hour_ms)
         invalid = client.get("/gateway/session_list", params={"from": "yesterday"})

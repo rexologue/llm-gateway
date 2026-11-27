@@ -11,6 +11,7 @@ import os
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit, urlunsplit
 
+from app.auth import parse_api_keys
 from app.proxy_routes import parse_proxy_routes
 from app.route_paths import DEFAULT_OTEL_FASTAPI_EXCLUDED_URLS
 
@@ -107,6 +108,8 @@ class Settings:
     backend_base_url: str
     # Kept out of repr so a logged or printed Settings never shows the key.
     backend_api_key: str | None = field(repr=False)
+    # Keys callers present to the gateway (see app.auth); empty means open.
+    api_keys: tuple[str, ...] = field(repr=False)
     proxy_routes: tuple[str, ...]
     forced_max_completion_tokens: int | None
     forced_thinking_disabled: bool
@@ -190,6 +193,7 @@ class Settings:
                 "http://backend:8000",
             ).rstrip("/"),
             backend_api_key=os.getenv("GATEWAY_BACKEND_API_KEY", "").strip() or None,
+            api_keys=parse_api_keys(os.getenv("GATEWAY_API_KEYS")),
             proxy_routes=parse_proxy_routes(os.getenv("GATEWAY_PROXY_ROUTES")),
             forced_max_completion_tokens=_get_optional_int_env(
                 "GATEWAY_FORCED_MAX_COMPLETION_TOKENS"

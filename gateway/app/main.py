@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI
 
-from app.routes import create_proxy_router, create_router
+from app.auth import ApiKeyMiddleware
+from app.routes import create_proxy_router, create_router, reject_unauthorized
 from app.session_routes import create_session_router
 from app.settings import Settings
 from app.state import create_app_state
 from app.tracing import configure_tracing
+
+logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
@@ -44,6 +48,15 @@ def create_app() -> FastAPI:
 
     application = FastAPI(title="OpenAI Compatible Gateway", lifespan=lifespan)
     configure_tracing(application, settings)
+    # Tracing wraps the whole middleware stack, so a refused request still gets
+    # its one server span with the 401, and nothing deeper.
+    application.add_middleware(
+        ApiKeyMiddleware,
+        keys=settings.api_keys,
+        on_reject=reject_unauthorized,
+    )
+    if not settings.api_keys:
+        logger.warning("GATEWAY_API_KEYS is empty: every gateway route is open without a key")
     application.include_router(create_router())
     application.include_router(create_session_router())
     # Last: it claims every path the routers above did not.

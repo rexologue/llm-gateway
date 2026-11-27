@@ -419,12 +419,17 @@ docker compose --env-file .env.example -f docker-compose.yaml config
 Smoke-проверки после запуска:
 
 ```bash
-curl -fsS http://127.0.0.1:9900/v1/models
+curl -fsS -H "Authorization: Bearer $LLM_API_KEY" http://127.0.0.1:9900/v1/models
 curl -fsS http://127.0.0.1:9090/health
 curl -fsS http://127.0.0.1:9090/gateway/metrics
 curl -fsS http://127.0.0.1:9090/metrics
-curl -fsS http://127.0.0.1:9090/v1/models
+curl -fsS -H "Authorization: Bearer $GATEWAY_KEY" http://127.0.0.1:9090/v1/models
+# без ключа шлюза - 401
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9090/v1/models
 ```
+
+`$GATEWAY_KEY` — один из ключей `GATEWAY_API_KEYS`. Без ключа шлюз открывает
+только `/health`, `/metrics` и `/gateway/metrics`.
 
 `http://127.0.0.1:9090/metrics` проксирует эндпоинт метрик бэкенда и возвращает
 `503`, когда бэкенд недоступен. Это отдельный эндпоинт от собственных метрик
@@ -450,7 +455,8 @@ curl -sG http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=up' \
 round-robin, затем запросите диалог у **любого** шлюза:
 
 ```bash
-curl -s http://10.0.0.1:9090/gateway/session/probe-1 | jq '.metadata.turn_cnt'
+curl -s -H "Authorization: Bearer $GATEWAY_KEY" \
+  http://10.0.0.1:9090/gateway/session/probe-1 | jq '.metadata.turn_cnt'
 ```
 
 `3` в ответе означает, что ходы, разъехавшиеся по машинам, попали в одну
@@ -566,7 +572,8 @@ smoke-тестов через `env_file: .env`:
 - `SMOKE_MODEL`
 - `SMOKE_PROMPT`
 - `SMOKE_TIMEOUT_SEC`
-- `SMOKE_API_KEY`
+- `SMOKE_API_KEY`: для `llm-smoke-tests` — ключ движка (`LLM_API_KEY`), для
+  `gateway-smoke-tests` — ключ шлюза из `GATEWAY_API_KEYS`
 - `SMOKE_CHECK_TOOLS`
 - `SMOKE_CHECK_THINKING`
 

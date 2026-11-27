@@ -38,7 +38,9 @@ Grafana намеренно не входит в стек развёртыван�
   сессии, активные в выбранном диапазоне времени дашборда (чтобы увидеть старые —
   расширьте диапазон), а панели с деталями вызывают
   `GET /gateway/session/{session_id}` — обе через датасорс Infinity с
-  относительными url.
+  относительными url. Когда на шлюзе задан `GATEWAY_API_KEYS`, датасорсу нужен
+  заголовок `Authorization: Bearer <ключ шлюза>`: в настройках Infinity это
+  `Custom HTTP Headers`, значение хранится в Grafana как секрет.
 - Сессия отдаётся как `{schema_version: 4, metadata, messages, tools, turns}`
   (см. раздел «Сессии» в README). Панели `Messages`, `Declared tools` и
   `Turns` вызывают `GET /gateway/session/{id}?pretty=1`, который добавляет в

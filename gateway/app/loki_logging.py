@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from typing import Any, Mapping
+from urllib.parse import parse_qsl, urlencode
 
 from app.http_utils import SENSITIVE_KEYS, parse_json_maybe, sanitize_headers, utc_now_iso
 from app.route_paths import CHAT_COMPLETIONS_ROUTE, REJECTED_ROUTE_LABEL
@@ -312,7 +313,7 @@ class GatewayLokiLogger:
             "status_code": status_code,
             "warn_reason": reason,
             "path": path[:REJECTED_PATH_MAX_CHARS],
-            "query": query[:REJECTED_PATH_MAX_CHARS] or None,
+            "query": self._sanitize_query(query)[:REJECTED_PATH_MAX_CHARS] or None,
             "client_ip": client_ip,
             **self._request_header_summary(headers),
         }
@@ -763,6 +764,26 @@ class GatewayLokiLogger:
             return GatewayLokiLogger._content_text(text)
 
         return GatewayLokiLogger._content_text(value.get("content"))
+
+
+    @staticmethod
+    def _sanitize_query(query: str) -> str:
+        """Return a query string with credential-bearing parameters redacted.
+
+        A caller that puts its key in the URL (``?api_key=...``) is refused,
+        and the refusal is logged with the query; the key must not be in it.
+        """
+
+        if not query:
+            return query
+
+        return urlencode(
+            [
+                (key, "***REDACTED***" if GatewayLokiLogger._is_sensitive_payload_key(key) else value)
+                for key, value in parse_qsl(query, keep_blank_values=True)
+            ],
+            safe="*",
+        )
 
 
     @staticmethod

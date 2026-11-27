@@ -16,6 +16,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from app.auth import REJECT_UNAUTHORIZED
 from app.chat_payload import (
     apply_chat_payload_overrides,
     apply_generic_payload_overrides,
@@ -277,15 +278,40 @@ async def _reject(state: AppState, request: Request, decision: ProxyDecision) ->
         headers=request.headers,
     )
 
+    if reason == REJECT_UNAUTHORIZED:
+        # The body OpenAI answers a bad key with; the SDKs raise their
+        # AuthenticationError on the 401 itself.
+        return JSONResponse(
+            {
+                "error": {
+                    "message": REJECT_MESSAGES[reason],
+                    "type": "invalid_request_error",
+                    "param": None,
+                    "code": "invalid_api_key",
+                }
+            },
+            status_code=decision.status_code,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return JSONResponse(
         {"error": {"message": REJECT_MESSAGES[reason], "code": decision.status_code}},
         status_code=decision.status_code,
     )
 
 
+async def reject_unauthorized(request: Request) -> Response:
+    """Answer a request without a valid gateway key; see ``app.auth``."""
+
+    decision = ProxyDecision(route=None, status_code=401, reason=REJECT_UNAUTHORIZED)
+
+    return await _reject(_get_state(request.app), request, decision)
+
+
 REJECT_MESSAGES = {
     REJECT_UNKNOWN_ROUTE: "Not Found",
     REJECT_METHOD_NOT_ALLOWED: "Method Not Allowed",
+    REJECT_UNAUTHORIZED: "Invalid API key. Send it as 'Authorization: Bearer <key>'.",
 }
 
 

@@ -64,17 +64,24 @@ WEATHER_TOOL = {
 }
 
 
+def auth_headers() -> dict[str, str]:
+    """Return the ``Authorization`` header for SMOKE_API_KEY, if one is set.
+
+    Against a raw engine that is the engine key; against a gateway it is a
+    gateway key, which every gateway route but the probes requires.
+    """
+
+    return {"Authorization": f"Bearer {API_KEY}"} if API_KEY else {}
+
+
 def request_headers(prefix: str) -> dict[str, str]:
     """Return correlation headers for one smoke request with a fresh session."""
 
-    headers = {
+    return {
         "X-Request-ID": f"{prefix}-{uuid.uuid4()}",
         "X-Session-ID": f"{prefix}-{uuid.uuid4()}",
+        **auth_headers(),
     }
-    if API_KEY:
-        headers["Authorization"] = f"Bearer {API_KEY}"
-
-    return headers
 
 
 def chat_payload(
@@ -209,7 +216,7 @@ def fetch_session(session_id: str, *, turns: int = 1) -> dict[str, Any]:
     deadline = time.monotonic() + TIMEOUT_SEC
     record: Any = None
 
-    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=TIMEOUT_SEC, headers=auth_headers()) as client:
         while time.monotonic() < deadline:
             response = client.get(f"/gateway/session/{session_id}")
 
