@@ -67,6 +67,12 @@ services:
       ENGINE_ID: ${GATEWAY_ENGINE_ID}
       HOST_ID: ${GATEWAY_HOST_ID}
 
+    # The central VictoriaMetrics may run on this same machine;
+    # GATEWAY_METRICS_PUSH_URL then names it through the host, as the gateway
+    # and llm-vmagent already can.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     volumes:
       - ./configs/vmagent.yaml:/etc/vmagent/scrape.yaml:ro
 
