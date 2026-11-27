@@ -473,7 +473,14 @@ echo
 echo "uvicorn log level:       $UVICORN_LOG_LEVEL"
 echo
 echo "full command:"
-printf ' %q' vllm serve "${ARGS[@]}"
+# The key is passed on the command line; keep it out of the log.
+_printable=("${ARGS[@]}")
+for i in "${!_printable[@]}"; do
+  if [[ "${_printable[$i]}" == "--api-key" ]]; then
+    _printable[$((i + 1))]="***"
+  fi
+done
+printf ' %q' vllm serve "${_printable[@]}"
 echo
 echo
 
