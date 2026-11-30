@@ -75,7 +75,7 @@ services:
       - "-httpListenAddr=:8428"
 
     ports:
-      - "${OBSERVABILITY_HOST}:${OBSERVABILITY_VM_HTTP_PORT}:8428"
+      - "${OBSERVABILITY_VM_HOST}:${OBSERVABILITY_VM_HTTP_PORT}:8428"
 
     volumes:
       - "${OBSERVABILITY_VM_VOLUME}:/storage"
