@@ -1441,6 +1441,16 @@ deploy/provisioner/*.sh
 deploy/observability/configs/valkey.conf
 deploy/volumes/
 
+# Only the deployments of this repository are tracked; any other directory
+# under deploy/ (a local deployment such as deploy/analysers/) stays out of git.
+deploy/*
+!deploy/build_images.sh
+!deploy/gateway/
+!deploy/llm/
+!deploy/observability/
+!deploy/provisioner/
+!deploy/tests/
+
 .local/
 .codex
 .codex/
