@@ -85,6 +85,11 @@ DP_SIZE=""
 # Если одна модель делится между GPU, чаще нужен TP. DP полезен, когда каждая
 # DP-группа может держать полную копию модели.
 
+CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-}"
+# Какие GPU контейнера отдать SGLang: "0", "1", "0,1" и т.п.
+# Пусто — переменную не выставлять: SGLang видит все GPU, отданные контейнеру.
+# GPU в списке должно хватать на TP_SIZE × PP_SIZE (× DP_SIZE).
+
 ############################################
 # MODEL / MEMORY
 ############################################
@@ -171,6 +176,42 @@ ENABLE_CACHE_REPORT="1"
 # Для production можно оставить включённым, если клиент/gateway не ломается от details.
 
 ############################################
+# MULTIMODAL
+############################################
+LANGUAGE_MODEL_ONLY="1"
+# 1 — добавить --disable-multimodal: мультимодальная модель обслуживается как
+# текстовая, запросы с изображениями отклоняются (400). Для текстовой модели
+# ничего не меняет.
+# 0 — не ограничивать (нужно, чтобы модель принимала изображения).
+# Это не --language-model-only из vLLM: веса vision-энкодера всё равно
+# загружаются. У SGLang есть свой --language-model-only, который их не грузит,
+# но он поддерживает только свой список архитектур и на остальных падает при
+# старте (на коммите ff14289: DeepseekV4, Gemma4, MuseGlimmer, Cosmos3, HYV4Flash;
+# ни GigaChat4, ни Qwen3.5). Для такой модели его можно добавить в EXTRA_ARGS.
+
+MAX_IMAGES_PER_PROMPT=""
+# Сколько изображений можно передать в одном запросе.
+# Добавляет --limit-mm-data-per-request '{"image": N}'; запрос с большим числом
+# изображений SGLang отклоняет.
+# Пусто — лимит SGLang по умолчанию (без ограничения).
+# При LANGUAGE_MODEL_ONLY=1 не учитывается: изображения выключены целиком.
+
+############################################
+# CHAT TEMPLATE
+############################################
+ENABLE_CHAT_TEMPLATE_OVERRIDE="0"
+# 1 — свой chat template вместо шаблона модели: добавляет
+# --chat-template "$CHAT_TEMPLATE_PATH". Файл на хосте задаётся в .env
+# (LLM_SGLANG_CHAT_TEMPLATE_PATH), compose монтирует его в CHAT_TEMPLATE_PATH.
+# Если файла нет, скрипт завершается с ошибкой, а не стартует на шаблоне модели.
+# 0 — шаблон модели.
+# Нужен, если шаблон модели не умеет выключать reasoning через kwargs или
+# включает его вопреки им (GigaChat4: шаблон с зашитым reasoning=False).
+
+CHAT_TEMPLATE_PATH="/custom_chat_template.jinja"
+# Путь шаблона внутри контейнера, как /model. Меняется только вместе с compose.
+
+############################################
 # REASONING
 ############################################
 REASONING_PARSER=""
@@ -179,6 +220,29 @@ REASONING_PARSER=""
 # Нужен только для моделей, чей reasoning-формат SGLang умеет явно разбирать.
 # Значение зависит от модели и версии SGLang; перед включением проверь
 # актуальный список parser'ов в документации SGLang.
+# Parser может решать, есть ли reasoning, по chat_template_kwargs запроса, а не по
+# тому, что выдал шаблон: gigachat4 при reasoning=true от клиента и шаблоне без
+# reasoning уносит весь ответ в reasoning_content, content остаётся пустым.
+# Если thinking выключен жёстко (свой chat template), такой parser оставляй пустым.
+
+DISABLE_THINKING="1"
+# Отключает thinking на уровне server-side chat template defaults.
+# Добавляет --default-chat-template-kwargs
+# '{"enable_thinking": false, "reasoning": false}': enable_thinking читают
+# Qwen3/Qwen3.5, Gemma4 и большинство шаблонов, reasoning — GigaChat4.
+# Шаблон, которому ключ не нужен, его просто не читает.
+# Клиент может переопределить это per-request через chat_template_kwargs.
+# 1 — отключать thinking по умолчанию
+# 0 — не добавлять default chat template kwargs
+
+REASONING_EFFORT=""
+# Уровень рассуждений по умолчанию для моделей, чей chat template читает
+# reasoning_effort (например, Inkling-2: none, minimal, low, medium, high, xhigh,
+# max или число от 0.0 до 0.99).
+# Добавляет --default-chat-template-kwargs '{"reasoning_effort": ...}':
+# число уходит в JSON числом, остальное — строкой.
+# Пусто — не добавлять, модель берёт свой дефолт.
+# При DISABLE_THINKING=1 не учитывается.
 
 ############################################
 # TOOL CALLING / STRUCTURED OUTPUTS
@@ -205,9 +269,10 @@ ENABLE_LORA="0"
 
 LORA_PATHS=()
 # Список adapters для --lora-paths.
+# Compose монтирует LLM_SGLANG_ADAPTER_MODEL_PATH из .env в /adapter_model.
 # Форматы SGLang:
-#   LORA_PATHS=("adapter_name=/path/to/adapter")
-#   LORA_PATHS=('{"lora_name":"adapter_name","lora_path":"/path/to/adapter","pinned":true}')
+#   LORA_PATHS=("adapter_name=/adapter_model")
+#   LORA_PATHS=('{"lora_name":"adapter_name","lora_path":"/adapter_model","pinned":true}')
 # Для нескольких adapters добавь несколько элементов массива.
 
 MAX_LORAS_PER_BATCH="1"
@@ -285,6 +350,7 @@ SPECULATIVE_ALGORITHM="NEXTN"
 
 ASSISTANT_MODEL="/assistant_model"
 # Draft/assistant model path или HF repo id.
+# Compose монтирует LLM_SGLANG_ASSISTANT_MODEL_PATH из .env в /assistant_model.
 # Для NGRAM не нужен и не передаётся.
 
 SPECULATIVE_NUM_STEPS="5"
@@ -474,9 +540,34 @@ if [[ "$ENABLE_CACHE_REPORT" == "1" ]]; then
   ARGS+=("--enable-cache-report")
 fi
 
+# Multimodal
+if [[ "$LANGUAGE_MODEL_ONLY" == "1" ]]; then
+  ARGS+=("--disable-multimodal")
+elif [[ -n "$MAX_IMAGES_PER_PROMPT" ]]; then
+  ARGS+=("--limit-mm-data-per-request" "{\"image\": $MAX_IMAGES_PER_PROMPT}")
+fi
+
 # Reasoning / tool calling
 if [[ -n "$REASONING_PARSER" ]]; then
   ARGS+=("--reasoning-parser" "$REASONING_PARSER")
+fi
+
+if [[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]]; then
+  if [[ ! -f "$CHAT_TEMPLATE_PATH" || ! -s "$CHAT_TEMPLATE_PATH" ]]; then
+    echo "ENABLE_CHAT_TEMPLATE_OVERRIDE=1, but $CHAT_TEMPLATE_PATH is missing or empty: set LLM_SGLANG_CHAT_TEMPLATE_PATH in .env" >&2
+    exit 1
+  fi
+  ARGS+=("--chat-template" "$CHAT_TEMPLATE_PATH")
+fi
+
+if [[ "$DISABLE_THINKING" == "1" ]]; then
+  ARGS+=("--default-chat-template-kwargs" '{"enable_thinking": false, "reasoning": false}')
+elif [[ -n "$REASONING_EFFORT" ]]; then
+  if [[ "$REASONING_EFFORT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": $REASONING_EFFORT}")
+  else
+    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": \"$REASONING_EFFORT\"}")
+  fi
 fi
 
 if [[ -n "$TOOL_CALL_PARSER" ]]; then
@@ -628,6 +719,11 @@ if [[ "${#EXTRA_ARGS[@]}" -gt 0 ]]; then
   ARGS+=("${EXTRA_ARGS[@]}")
 fi
 
+# GPU
+if [[ -n "$CUDA_VISIBLE_DEVICES" ]]; then
+  export CUDA_VISIBLE_DEVICES
+fi
+
 ############################################
 # Pretty print config
 ############################################
@@ -639,6 +735,7 @@ echo
 echo "tp:                       $TP_SIZE"
 echo "pp:                       $PP_SIZE"
 echo "dp:                       $([[ -n "$DP_SIZE" ]] && echo "$DP_SIZE" || echo disabled)"
+echo "cuda visible devices:     ${CUDA_VISIBLE_DEVICES:-not set}"
 echo
 echo "context length:           $CONTEXT_LENGTH"
 echo "mem fraction static:      $MEM_FRACTION_STATIC"
@@ -654,7 +751,13 @@ echo "radix cache:              $([[ "$DISABLE_RADIX_CACHE" == "1" ]] && echo di
 echo "radix eviction policy:    $RADIX_EVICTION_POLICY"
 echo "cache report:             $([[ "$ENABLE_CACHE_REPORT" == "1" ]] && echo enabled || echo disabled)"
 echo
+echo "language model only:      $([[ "$LANGUAGE_MODEL_ONLY" == "1" ]] && echo enabled || echo disabled)"
+echo "max images per prompt:    $(if [[ "$LANGUAGE_MODEL_ONLY" == "1" ]]; then echo "ignored (language model only)"; elif [[ -n "$MAX_IMAGES_PER_PROMPT" ]]; then echo "$MAX_IMAGES_PER_PROMPT"; else echo "SGLang default"; fi)"
+echo
 echo "reasoning parser:         $([[ -n "$REASONING_PARSER" ]] && echo "$REASONING_PARSER" || echo disabled)"
+echo "chat template:            $([[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]] && echo "override $CHAT_TEMPLATE_PATH" || echo "model default")"
+echo "thinking disabled:        $([[ "$DISABLE_THINKING" == "1" ]] && echo enabled || echo disabled)"
+echo "reasoning effort:         $(if [[ "$DISABLE_THINKING" == "1" ]]; then echo "ignored (thinking disabled)"; elif [[ -n "$REASONING_EFFORT" ]]; then echo "$REASONING_EFFORT"; else echo "model default"; fi)"
 echo "tool call parser:         $([[ -n "$TOOL_CALL_PARSER" ]] && echo "$TOOL_CALL_PARSER" || echo disabled)"
 echo "grammar backend:          $GRAMMAR_BACKEND"
 echo
@@ -686,7 +789,13 @@ echo
 LAUNCHER=(sglang serve)
 
 echo "full command:"
-printf ' %q' "${LAUNCHER[@]}" "${ARGS[@]}"
+_printable=("${ARGS[@]}")
+for i in "${!_printable[@]}"; do
+  if [[ "${_printable[$i]}" == "--api-key" ]]; then
+    _printable[$((i + 1))]="***"
+  fi
+done
+printf ' %q' "${LAUNCHER[@]}" "${_printable[@]}"
 echo
 echo
 

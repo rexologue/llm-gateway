@@ -66,6 +66,11 @@ PIPELINE_PARALLEL_SIZE="1"
 # Для большинства обычных vLLM запусков оставляют 1.
 # Поднимать имеет смысл только в более специфичных схемах распила модели.
 
+CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-}"
+# Какие GPU контейнера отдать vLLM: "0", "1", "0,1" и т.п.
+# Пусто — переменную не выставлять: vLLM видит все GPU, отданные контейнеру.
+# GPU в списке должно хватать на TENSOR_PARALLEL_SIZE × PIPELINE_PARALLEL_SIZE.
+
 ############################################
 # MODEL / MEMORY
 ############################################
@@ -97,6 +102,21 @@ MAX_NUM_BATCHED_TOKENS="32768"
 # Меняй вместе с MAX_NUM_SEQS, а не изолированно.
 
 ############################################
+# CHAT TEMPLATE
+############################################
+ENABLE_CHAT_TEMPLATE_OVERRIDE="0"
+# 1 — свой chat template вместо шаблона модели: добавляет
+# --chat-template "$CHAT_TEMPLATE_PATH". Файл на хосте задаётся в .env
+# (LLM_VLLM_CHAT_TEMPLATE_PATH), compose монтирует его в CHAT_TEMPLATE_PATH.
+# Если файла нет, скрипт завершается с ошибкой, а не стартует на шаблоне модели.
+# Модели со своим tokenizer_mode игнорируют шаблон молча: например,
+# Inkling-2 (tokenizer_mode=inkling) собирает промпт без jinja.
+# 0 — шаблон модели.
+
+CHAT_TEMPLATE_PATH="/custom_chat_template.jinja"
+# Путь шаблона внутри контейнера, как /model. Меняется только вместе с compose.
+
+############################################
 # REASONING
 ############################################
 REASONING_PARSER=""
@@ -108,11 +128,23 @@ REASONING_PARSER=""
 
 DISABLE_THINKING="1"
 # Отключает thinking на уровне server-side chat template defaults.
-# Добавляет --default-chat-template-kwargs '{"enable_thinking": false}'.
+# Добавляет --default-chat-template-kwargs
+# '{"enable_thinking": false, "reasoning": false}': enable_thinking читают
+# Qwen3/Qwen3.5, Gemma4 и большинство шаблонов, reasoning — GigaChat4.
+# Шаблон, которому ключ не нужен, его просто не читает.
 # Это важно для моделей/шаблонов, где per-request параметры могут не доходить
 # или где нужно железно запретить thinking по умолчанию на backend стороне.
 # 1 — отключать thinking по умолчанию
 # 0 — не добавлять default chat template kwargs
+
+REASONING_EFFORT=""
+# Уровень рассуждений по умолчанию для моделей, чей chat template читает
+# reasoning_effort (например, Inkling-2: none, minimal, low, medium, high, xhigh,
+# max или число от 0.0 до 0.99).
+# Добавляет --default-chat-template-kwargs '{"reasoning_effort": ...}':
+# число уходит в JSON числом, остальное — строкой.
+# Пусто — не добавлять, модель берёт свой дефолт.
+# При DISABLE_THINKING=1 не учитывается.
 
 ############################################
 # TOOL CALLING
@@ -148,6 +180,15 @@ LANGUAGE_MODEL_ONLY="1"
 # 1 — только LM логика
 # 0 — не ограничивать
 # Если работаешь с мультимодальной моделью, этот флаг может быть не нужен.
+
+MAX_IMAGES_PER_PROMPT=""
+# Сколько изображений можно передать в одном запросе.
+# Добавляет --limit-mm-per-prompt '{"image": N}'; запрос с большим числом
+# изображений vLLM отклоняет. Лимит влияет и на память: vLLM резервирует
+# её под худший случай из N изображений.
+# Пусто — лимит vLLM по умолчанию.
+# 0 — изображения запрещены.
+# При LANGUAGE_MODEL_ONLY=1 не учитывается: изображения выключены целиком.
 
 ENABLE_PROMPT_TOKENS_DETAILS="1"
 # 1 — добавлять prompt_tokens_details в OpenAI-compatible usage.
@@ -216,6 +257,7 @@ SPECULATIVE_METHOD="draft_model"
 
 SPECULATIVE_MODEL="/assistant_model"
 # Draft/assistant model path или HF repo id.
+# Compose монтирует LLM_VLLM_ASSISTANT_MODEL_PATH из .env в /assistant_model.
 # Для native MTP или ngram может быть пустым.
 # Для draft_model обычно должна быть совместима с tokenizer target model.
 
@@ -310,13 +352,28 @@ ARGS+=("--gpu-memory-utilization" "$GPU_MEMORY_UTILIZATION")
 ARGS+=("--max-num-seqs" "$MAX_NUM_SEQS")
 ARGS+=("--max-num-batched-tokens" "$MAX_NUM_BATCHED_TOKENS")
 
+# Chat template
+if [[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]]; then
+  if [[ ! -f "$CHAT_TEMPLATE_PATH" || ! -s "$CHAT_TEMPLATE_PATH" ]]; then
+    echo "ENABLE_CHAT_TEMPLATE_OVERRIDE=1, but $CHAT_TEMPLATE_PATH is missing or empty: set LLM_VLLM_CHAT_TEMPLATE_PATH in .env" >&2
+    exit 1
+  fi
+  ARGS+=("--chat-template" "$CHAT_TEMPLATE_PATH")
+fi
+
 # Reasoning
 if [[ -n "$REASONING_PARSER" ]]; then
   ARGS+=("--reasoning-parser" "$REASONING_PARSER")
 fi
 
 if [[ "$DISABLE_THINKING" == "1" ]]; then
-  ARGS+=("--default-chat-template-kwargs" '{"enable_thinking": false}')
+  ARGS+=("--default-chat-template-kwargs" '{"enable_thinking": false, "reasoning": false}')
+elif [[ -n "$REASONING_EFFORT" ]]; then
+  if [[ "$REASONING_EFFORT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": $REASONING_EFFORT}")
+  else
+    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": \"$REASONING_EFFORT\"}")
+  fi
 fi
 
 ARGS+=("--enable-log-requests")
@@ -325,6 +382,10 @@ ARGS+=("--enable-request-id-headers")
 ARGS+=("--disable-access-log-for-endpoints" "/health,/metrics,/ping")
 
 export VLLM_LOGGING_LEVEL=INFO
+
+if [[ -n "$CUDA_VISIBLE_DEVICES" ]]; then
+  export CUDA_VISIBLE_DEVICES
+fi
 
 # Tool calling
 if [[ "$ENABLE_AUTO_TOOL_CHOICE" == "1" ]]; then
@@ -342,6 +403,8 @@ fi
 
 if [[ "$LANGUAGE_MODEL_ONLY" == "1" ]]; then
   ARGS+=("--language-model-only")
+elif [[ -n "$MAX_IMAGES_PER_PROMPT" ]]; then
+  ARGS+=("--limit-mm-per-prompt" "{\"image\": $MAX_IMAGES_PER_PROMPT}")
 fi
 
 if [[ "$ENABLE_PROMPT_TOKENS_DETAILS" == "1" ]]; then
@@ -439,20 +502,24 @@ echo "served model name:       $([[ -n "$SERVED_MODEL_NAME" ]] && echo "$SERVED_
 echo
 echo "tensor parallel:         $TENSOR_PARALLEL_SIZE"
 echo "pipeline parallel:       $PIPELINE_PARALLEL_SIZE"
+echo "cuda visible devices:    ${CUDA_VISIBLE_DEVICES:-not set}"
 echo
 echo "max model len:           $MAX_MODEL_LEN"
 echo "gpu mem utilization:     $GPU_MEMORY_UTILIZATION"
 echo "max num seqs:            $MAX_NUM_SEQS"
 echo "max batched tokens:      $MAX_NUM_BATCHED_TOKENS"
 echo
+echo "chat template:           $([[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]] && echo "override $CHAT_TEMPLATE_PATH" || echo "model default")"
 echo "reasoning parser:        $([[ -n "$REASONING_PARSER" ]] && echo "$REASONING_PARSER" || echo disabled)"
 echo "thinking disabled:       $([[ "$DISABLE_THINKING" == "1" ]] && echo enabled || echo disabled)"
+echo "reasoning effort:        $(if [[ "$DISABLE_THINKING" == "1" ]]; then echo "ignored (thinking disabled)"; elif [[ -n "$REASONING_EFFORT" ]]; then echo "$REASONING_EFFORT"; else echo "model default"; fi)"
 echo
 echo "auto tool choice:        $([[ "$ENABLE_AUTO_TOOL_CHOICE" == "1" ]] && echo enabled || echo disabled)"
 echo "tool call parser:        $([[ -n "$TOOL_CALL_PARSER" ]] && echo "$TOOL_CALL_PARSER" || echo disabled)"
 echo
 echo "prefix caching:          $([[ "$ENABLE_PREFIX_CACHING" == "1" ]] && echo enabled || echo disabled)"
 echo "language model only:     $([[ "$LANGUAGE_MODEL_ONLY" == "1" ]] && echo enabled || echo disabled)"
+echo "max images per prompt:   $(if [[ "$LANGUAGE_MODEL_ONLY" == "1" ]]; then echo "ignored (language model only)"; elif [[ -n "$MAX_IMAGES_PER_PROMPT" ]]; then echo "$MAX_IMAGES_PER_PROMPT"; else echo "vLLM default"; fi)"
 echo "prompt token details:    $([[ "$ENABLE_PROMPT_TOKENS_DETAILS" == "1" ]] && echo enabled || echo disabled)"
 echo
 echo "lora:                    $([[ "$ENABLE_LORA" == "1" ]] && echo enabled || echo disabled)"

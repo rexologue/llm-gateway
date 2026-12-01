@@ -26,6 +26,9 @@ services:
 
     volumes:
       - ${LLM_SGLANG_MODEL_PATH}:/model:ro
+      - ${LLM_SGLANG_ADAPTER_MODEL_PATH:-/dev/null}:/adapter_model:ro
+      - ${LLM_SGLANG_CHAT_TEMPLATE_PATH:-/dev/null}:/custom_chat_template.jinja:ro
+      - ${LLM_SGLANG_ASSISTANT_MODEL_PATH:-/dev/null}:/assistant_model:ro
       - ./serve_sglang.sh:/serve_sglang.sh:ro
       - sglang-crash-dumps:/tmp/sglang_crash_dump
 
