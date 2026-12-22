@@ -116,6 +116,8 @@ def create_router() -> APIRouter:
                 enable_sampling_fallback_override=settings.enable_sampling_fallback_override,
                 force_stream_usage=settings.force_stream_usage,
                 tools_max_frequency_penalty=settings.tools_max_frequency_penalty,
+                allowed_reasoning_efforts=settings.allowed_reasoning_efforts,
+                disabled_reasoning_effort=settings.disabled_reasoning_effort,
             )
             payload = shaped.payload
             raw_body = shaped.raw_body
@@ -222,6 +224,8 @@ def create_proxy_router() -> APIRouter:
             payload, raw_body, _decoded_body = apply_generic_payload_overrides(
                 payload,
                 forced_thinking_disabled=settings.forced_thinking_disabled,
+                allowed_reasoning_efforts=settings.allowed_reasoning_efforts,
+                disabled_reasoning_effort=settings.disabled_reasoning_effort,
             )
 
         exchange = ProxyExchange(

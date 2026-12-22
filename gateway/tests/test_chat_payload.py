@@ -6,8 +6,18 @@ from typing import Any
 
 import orjson
 
-from app.chat_payload import apply_chat_payload_overrides, payload_overrides
+from app.chat_payload import (
+    apply_chat_payload_overrides,
+    apply_generic_payload_overrides,
+    payload_overrides,
+)
 
+THINKING_OFF = {
+    "enable_thinking": False,
+    "thinking": False,
+    "reasoning": False,
+    "reasoning_effort": "off",
+}
 TOOLS = [{"type": "function", "function": {"name": "check_address", "parameters": {"type": "object"}}}]
 
 
@@ -20,6 +30,8 @@ def shape(payload: dict[str, Any], **settings: Any) -> Any:
         "enable_sampling_fallback_override": False,
         "force_stream_usage": False,
         "tools_max_frequency_penalty": None,
+        "allowed_reasoning_efforts": False,
+        "disabled_reasoning_effort": "off",
     }
     defaults.update(settings)
 
@@ -93,10 +105,109 @@ def test_override_that_changes_nothing_is_not_recorded() -> None:
     """Forcing a value the client already sent is not an override."""
 
     payload = {"model": "m", "messages": [], "max_completion_tokens": 256,
-               "chat_template_kwargs": {"enable_thinking": False}}
+               "chat_template_kwargs": dict(THINKING_OFF)}
     shaped = shape(payload, forced_max_completion_tokens=256, forced_thinking_disabled=True)
 
     assert shaped.overridden is None
+
+
+def test_forced_thinking_off_sends_every_knob() -> None:
+    """All four keys go out together, so each model family finds its own."""
+
+    shaped = shape({"model": "m", "messages": []}, forced_thinking_disabled=True)
+
+    assert shaped.payload["chat_template_kwargs"] == THINKING_OFF
+    assert orjson.loads(shaped.raw_body)["chat_template_kwargs"] == THINKING_OFF
+    assert shaped.overridden == {"added": ["chat_template_kwargs"]}
+
+
+def test_forced_thinking_off_overwrites_client_knobs_and_keeps_the_rest() -> None:
+    """A client cannot switch thinking back on through any alias or effort."""
+
+    payload = {
+        "model": "m",
+        "messages": [],
+        "reasoning_effort": "high",
+        "chat_template_kwargs": {"thinking": True, "reasoning_effort": "xhigh", "custom": 1},
+    }
+    shaped = shape(payload, forced_thinking_disabled=True)
+
+    assert "reasoning_effort" not in shaped.payload
+    assert shaped.payload["chat_template_kwargs"] == {"custom": 1, **THINKING_OFF}
+    assert shaped.overridden == {
+        "received": {
+            "reasoning_effort": "high",
+            "chat_template_kwargs": payload["chat_template_kwargs"],
+        },
+    }
+    assert payload["chat_template_kwargs"]["thinking"] is True
+
+
+def test_disabled_reasoning_effort_name_is_configurable() -> None:
+    """The effort name for "off" follows the setting; empty leaves the key out."""
+
+    named = shape({"model": "m", "messages": []}, forced_thinking_disabled=True,
+                  disabled_reasoning_effort="none")
+    empty = shape({"model": "m", "messages": []}, forced_thinking_disabled=True,
+                  disabled_reasoning_effort="")
+
+    assert named.payload["chat_template_kwargs"]["reasoning_effort"] == "none"
+    assert "reasoning_effort" not in empty.payload["chat_template_kwargs"]
+    assert empty.payload["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_allowed_client_reasoning_effort_goes_out_alone() -> None:
+    """With efforts allowed, a client effort passes and no thinking flag is added."""
+
+    top_level = {"model": "m", "messages": [], "reasoning_effort": "high"}
+    in_kwargs = {"model": "m", "messages": [], "chat_template_kwargs": {"reasoning_effort": "low"}}
+
+    for payload in (top_level, in_kwargs):
+        shaped = shape(payload, forced_thinking_disabled=True, allowed_reasoning_efforts=True)
+
+        assert shaped.payload == payload
+        assert shaped.overridden is None
+
+
+def test_allowed_efforts_still_disable_thinking_without_a_client_effort() -> None:
+    """No effort from the client (or a null one) means thinking is turned off."""
+
+    absent = {"model": "m", "messages": [], "chat_template_kwargs": {"enable_thinking": True}}
+    null = {"model": "m", "messages": [], "reasoning_effort": None}
+
+    for payload in (absent, null):
+        shaped = shape(payload, forced_thinking_disabled=True, allowed_reasoning_efforts=True)
+
+        assert shaped.payload["chat_template_kwargs"] == THINKING_OFF
+        assert "reasoning_effort" not in shaped.payload
+
+
+def test_allowed_efforts_do_nothing_without_forced_thinking_off() -> None:
+    """Thinking control is off: the gateway leaves every knob to the client."""
+
+    payload = {"model": "m", "messages": [], "chat_template_kwargs": {"thinking": True}}
+    shaped = shape(payload, allowed_reasoning_efforts=True)
+
+    assert shaped.payload == payload
+    assert shaped.overridden is None
+
+
+def test_generic_routes_follow_the_same_thinking_policy() -> None:
+    """Non-chat routes get the same four keys and honour an allowed client effort."""
+
+    patched, raw_body, _ = apply_generic_payload_overrides(
+        {"model": "m", "prompt": "hi", "reasoning_effort": "high"},
+        forced_thinking_disabled=True,
+    )
+    allowed, _, _ = apply_generic_payload_overrides(
+        {"model": "m", "prompt": "hi", "reasoning_effort": "high"},
+        forced_thinking_disabled=True,
+        allowed_reasoning_efforts=True,
+    )
+
+    assert patched["chat_template_kwargs"] == THINKING_OFF
+    assert "reasoning_effort" not in orjson.loads(raw_body)
+    assert allowed == {"model": "m", "prompt": "hi", "reasoning_effort": "high"}
 
 
 def test_sent_body_keeps_the_client_key_order() -> None:

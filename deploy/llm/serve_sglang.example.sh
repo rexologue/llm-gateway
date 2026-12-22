@@ -225,24 +225,14 @@ REASONING_PARSER=""
 # reasoning уносит весь ответ в reasoning_content, content остаётся пустым.
 # Если thinking выключен жёстко (свой chat template), такой parser оставляй пустым.
 
-DISABLE_THINKING="1"
-# Отключает thinking на уровне server-side chat template defaults.
-# Добавляет --default-chat-template-kwargs
-# '{"enable_thinking": false, "reasoning": false}': enable_thinking читают
-# Qwen3/Qwen3.5, Gemma4 и большинство шаблонов, reasoning — GigaChat4.
-# Шаблон, которому ключ не нужен, его просто не читает.
-# Клиент может переопределить это per-request через chat_template_kwargs.
-# 1 — отключать thinking по умолчанию
-# 0 — не добавлять default chat template kwargs
-
-REASONING_EFFORT=""
-# Уровень рассуждений по умолчанию для моделей, чей chat template читает
-# reasoning_effort (например, Inkling-2: none, minimal, low, medium, high, xhigh,
-# max или число от 0.0 до 0.99).
-# Добавляет --default-chat-template-kwargs '{"reasoning_effort": ...}':
-# число уходит в JSON числом, остальное — строкой.
-# Пусто — не добавлять, модель берёт свой дефолт.
-# При DISABLE_THINKING=1 не учитывается.
+# Thinking и reasoning_effort здесь не задаются: их выключает шлюз
+# (GATEWAY_FORCED_THINKING_DISABLED, GATEWAY_ALLOWED_REASONING_EFFORTS и
+# GATEWAY_DISABLED_REASONING_EFFORT в deploy/gateway/.env.example).
+# Дефолт на стороне движка, если он всё же нужен, — через EXTRA_ARGS:
+#   EXTRA_ARGS+=("--default-chat-template-kwargs" '{"enable_thinking": false}')
+# Ключ из запроса перекрывает такой дефолт. Если шлюз пропускает reasoning_effort
+# клиента, не задавай здесь enable_thinking/thinking: Qwen4 на сочетание
+# enable_thinking=false и reasoning_effort=high отвечает 400.
 
 ############################################
 # TOOL CALLING / STRUCTURED OUTPUTS
@@ -560,16 +550,6 @@ if [[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]]; then
   ARGS+=("--chat-template" "$CHAT_TEMPLATE_PATH")
 fi
 
-if [[ "$DISABLE_THINKING" == "1" ]]; then
-  ARGS+=("--default-chat-template-kwargs" '{"enable_thinking": false, "reasoning": false}')
-elif [[ -n "$REASONING_EFFORT" ]]; then
-  if [[ "$REASONING_EFFORT" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": $REASONING_EFFORT}")
-  else
-    ARGS+=("--default-chat-template-kwargs" "{\"reasoning_effort\": \"$REASONING_EFFORT\"}")
-  fi
-fi
-
 if [[ -n "$TOOL_CALL_PARSER" ]]; then
   ARGS+=("--tool-call-parser" "$TOOL_CALL_PARSER")
 fi
@@ -756,8 +736,6 @@ echo "max images per prompt:    $(if [[ "$LANGUAGE_MODEL_ONLY" == "1" ]]; then e
 echo
 echo "reasoning parser:         $([[ -n "$REASONING_PARSER" ]] && echo "$REASONING_PARSER" || echo disabled)"
 echo "chat template:            $([[ "$ENABLE_CHAT_TEMPLATE_OVERRIDE" == "1" ]] && echo "override $CHAT_TEMPLATE_PATH" || echo "model default")"
-echo "thinking disabled:        $([[ "$DISABLE_THINKING" == "1" ]] && echo enabled || echo disabled)"
-echo "reasoning effort:         $(if [[ "$DISABLE_THINKING" == "1" ]]; then echo "ignored (thinking disabled)"; elif [[ -n "$REASONING_EFFORT" ]]; then echo "$REASONING_EFFORT"; else echo "model default"; fi)"
 echo "tool call parser:         $([[ -n "$TOOL_CALL_PARSER" ]] && echo "$TOOL_CALL_PARSER" || echo disabled)"
 echo "grammar backend:          $GRAMMAR_BACKEND"
 echo

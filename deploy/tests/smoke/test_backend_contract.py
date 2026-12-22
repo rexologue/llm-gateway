@@ -99,7 +99,7 @@ def test_chat_completion_no_reasoning_smoke() -> None:
 
     The client sends a plain request without backend-specific knobs, so a
     reasoning-free response proves the endpoint itself disabled thinking: the
-    backend launcher for the LLM stack, the gateway's
+    engine's default chat-template kwargs for the LLM stack, the gateway's
     ``GATEWAY_FORCED_THINKING_DISABLED`` for the gateway stack. The check is
     opt-in because a deployment that intentionally allows thinking would fail it.
     """

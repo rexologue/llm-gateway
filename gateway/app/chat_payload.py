@@ -17,6 +17,7 @@ import orjson
 MAX_MODEL_LABEL_LENGTH = 128
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
+DEFAULT_DISABLED_REASONING_EFFORT = "off"
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +118,8 @@ def apply_chat_payload_overrides(
     enable_sampling_fallback_override: bool,
     force_stream_usage: bool = False,
     tools_max_frequency_penalty: float | None = None,
+    allowed_reasoning_efforts: bool = False,
+    disabled_reasoning_effort: str = DEFAULT_DISABLED_REASONING_EFFORT,
 ) -> ShapedChatRequest:
     """Apply configured overrides before sending a chat request to the backend."""
 
@@ -128,7 +131,11 @@ def apply_chat_payload_overrides(
         patched.pop("max_tokens", None)
 
     if forced_thinking_disabled:
-        disable_thinking(patched)
+        disable_thinking(
+            patched,
+            allowed_reasoning_efforts=allowed_reasoning_efforts,
+            disabled_reasoning_effort=disabled_reasoning_effort,
+        )
 
     if enable_sampling_fallback_override:
         fallback_params = apply_sampling_fallback_overrides(patched)
@@ -228,31 +235,86 @@ def apply_generic_payload_overrides(
     payload: dict[str, Any],
     *,
     forced_thinking_disabled: bool,
+    allowed_reasoning_efforts: bool = False,
+    disabled_reasoning_effort: str = DEFAULT_DISABLED_REASONING_EFFORT,
 ) -> tuple[dict[str, Any], bytes, str]:
     """Apply configured overrides before sending a non-chat request to the backend."""
 
     patched = dict(payload)
 
     if forced_thinking_disabled:
-        disable_thinking(patched)
+        disable_thinking(
+            patched,
+            allowed_reasoning_efforts=allowed_reasoning_efforts,
+            disabled_reasoning_effort=disabled_reasoning_effort,
+        )
 
     raw_body, decoded_body = encode_payload(patched)
 
     return patched, raw_body, decoded_body
 
 
-def disable_thinking(payload: dict[str, Any]) -> None:
-    """Set the common vLLM/SGLang chat-template knob that disables thinking."""
+def disable_thinking(
+    payload: dict[str, Any],
+    *,
+    allowed_reasoning_efforts: bool = False,
+    disabled_reasoning_effort: str = DEFAULT_DISABLED_REASONING_EFFORT,
+) -> None:
+    """Turn thinking off with every chat-template knob the served models read.
+
+    Each model family listens to its own key, and a template ignores the keys
+    it does not know, so all of them go out together:
+
+    - ``enable_thinking``: Qwen3/Qwen3.5, Gemma4 and most templates;
+    - ``thinking``: its alias in the Qwen4 renderer, which overwrites
+      ``enable_thinking`` when present, so a client could switch thinking back
+      on through it;
+    - ``reasoning``: GigaChat4;
+    - ``reasoning_effort``: Qwen4 and other effort-driven models, set to
+      ``disabled_reasoning_effort`` (``off`` for Qwen4). Empty leaves the key
+      out, for models that reject an effort name they do not know.
+
+    A top-level ``reasoning_effort`` is dropped: vLLM passes it to the template
+    as well, and it would bring thinking back.
+
+    With ``allowed_reasoning_efforts`` a client that sets ``reasoning_effort``
+    (top level or in ``chat_template_kwargs``) chose how much to think, and its
+    request goes out as is. Adding ``enable_thinking=false`` next to that
+    effort would make Qwen4 reject the request as conflicting.
+    """
 
     chat_template_kwargs = payload.get("chat_template_kwargs")
-    if isinstance(chat_template_kwargs, dict):
-        payload["chat_template_kwargs"] = {
-            **chat_template_kwargs,
-            "enable_thinking": False,
-        }
+    if not isinstance(chat_template_kwargs, dict):
+        chat_template_kwargs = {}
+
+    if allowed_reasoning_efforts and client_sets_reasoning_effort(
+        payload, chat_template_kwargs
+    ):
         return
 
-    payload["chat_template_kwargs"] = {"enable_thinking": False}
+    payload.pop("reasoning_effort", None)
+
+    forced: dict[str, Any] = {
+        "enable_thinking": False,
+        "thinking": False,
+        "reasoning": False,
+    }
+    if disabled_reasoning_effort:
+        forced["reasoning_effort"] = disabled_reasoning_effort
+
+    payload["chat_template_kwargs"] = {**chat_template_kwargs, **forced}
+
+
+def client_sets_reasoning_effort(
+    payload: Mapping[str, Any],
+    chat_template_kwargs: Mapping[str, Any],
+) -> bool:
+    """Return whether the client asked for a reasoning effort of its own."""
+
+    return (
+        payload.get("reasoning_effort") is not None
+        or chat_template_kwargs.get("reasoning_effort") is not None
+    )
 
 
 def apply_sampling_fallback_overrides(payload: dict[str, Any]) -> dict[str, Any] | None:

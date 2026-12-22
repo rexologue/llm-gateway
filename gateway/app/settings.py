@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit, urlunsplit
 
 from app.auth import parse_api_keys
+from app.chat_payload import DEFAULT_DISABLED_REASONING_EFFORT
 from app.proxy_routes import parse_proxy_routes
 from app.route_paths import DEFAULT_OTEL_FASTAPI_EXCLUDED_URLS
 
@@ -113,6 +114,8 @@ class Settings:
     proxy_routes: tuple[str, ...]
     forced_max_completion_tokens: int | None
     forced_thinking_disabled: bool
+    allowed_reasoning_efforts: bool
+    disabled_reasoning_effort: str
     enable_sampling_fallback_override: bool
     tools_max_frequency_penalty: float | None
 
@@ -202,6 +205,14 @@ class Settings:
                 "GATEWAY_FORCED_THINKING_DISABLED",
                 False,
             ),
+            allowed_reasoning_efforts=_get_bool_env(
+                "GATEWAY_ALLOWED_REASONING_EFFORTS",
+                False,
+            ),
+            disabled_reasoning_effort=os.getenv(
+                "GATEWAY_DISABLED_REASONING_EFFORT",
+                DEFAULT_DISABLED_REASONING_EFFORT,
+            ).strip(),
             enable_sampling_fallback_override=_get_bool_env(
                 "GATEWAY_ENABLE_SAMPLING_FALLBACK_OVERRIDE",
                 False,
