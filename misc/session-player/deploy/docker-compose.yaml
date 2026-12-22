@@ -1,0 +1,42 @@
+# Session player: a page that steps through gateway sessions.
+#
+# It only reads the session API of the gateways named in .env, so it
+# can run on any machine that reaches them, and no gateway has to be restarted
+# for it.
+#
+#     cp .env.example .env    # fill in the gateways
+#     docker compose up -d --build
+
+name: session-player
+
+services:
+  session-player:
+    build: ..
+    image: ${PLAYER_IMAGE:-session-player:local}
+    container_name: ${PLAYER_CONTAINER_NAME:-session-player}
+    restart: unless-stopped
+
+    env_file:
+      - path: .env
+
+    environment:
+      PLAYER_LISTEN_HOST: 0.0.0.0
+      PLAYER_LISTEN_PORT: 8080
+      # The player refuses to start without a password when this is not loopback.
+      PLAYER_HOST: ${PLAYER_HOST:-127.0.0.1}
+
+    ports:
+      - "${PLAYER_HOST:-127.0.0.1}:${PLAYER_HTTP_PORT:-9099}:8080"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

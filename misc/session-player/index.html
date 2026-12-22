@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Плеер сессий</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #f3f5f6; --panel: #ffffff; --line: #d8dee2; --ink: #1a2328; --dim: #5d6b74;
+  --accent: #0a6a78; --accent-soft: #dcedf0;
+  --bad: #b3261e; --bad-soft: #fcebe9; --warn: #8a5a00; --warn-soft: #fbf1dc;
+  --good: #1f6e43; --good-soft: #e3f3ea; --code: #eef1f3;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12181b; --panel: #1a2226; --line: #2e393f; --ink: #e2e8eb; --dim: #97a5ad;
+    --accent: #6cc3d0; --accent-soft: #17363c;
+    --bad: #ff9d94; --bad-soft: #3a1e1c; --warn: #e8bd6a; --warn-soft: #352a14;
+    --good: #86d3a5; --good-soft: #183024; --code: #222c31;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+select { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 8px; }
+label.field { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); font-size: 14px; }
+label.field select { color: var(--ink); }
+button {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 6px;
+  padding: 5px 12px; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button.problem { color: var(--bad); border-color: var(--bad); }
+.dim { color: var(--dim); }
+.mono { font-family: var(--mono); font-size: 13px; }
+
+header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+#open { display: flex; gap: 8px; flex: 1 1 340px; max-width: 560px; }
+#id { flex: 1; min-width: 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-family: var(--mono); font-size: 13px; }
+#nav { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+#where { min-width: 7.5em; text-align: center; font-variant-numeric: tabular-nums; }
+#summary { margin-top: 8px; font-size: 14px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 2px 18px; }
+#summary b { color: var(--ink); font-weight: 600; }
+#summary .bad b, #summary .bad { color: var(--bad); }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; }
+#turns, #calls { background: var(--panel); overflow: auto; }
+#turns { border-right: 1px solid var(--line); }
+#calls { border-left: 1px solid var(--line); padding: 14px; }
+#stage { overflow: auto; padding: 16px clamp(12px, 3vw, 36px) 48px; }
+#column { max-width: 860px; margin: 0 auto; }
+h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 0 0 8px; }
+#list { grid-column: 1 / -1; overflow: auto; padding: 16px clamp(12px, 3vw, 36px) 40px; }
+#list > div { max-width: 1080px; margin: 0 auto; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 12px; }
+.pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 600; font-size: 13px; color: var(--dim); }
+td { font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--accent-soft); }
+.num { text-align: right; }
+td a { color: var(--accent); font-family: var(--mono); font-size: 13px; }
+mark { background: var(--warn-soft); color: var(--warn); }
+.message-screen { grid-column: 1 / -1; padding: 12vh 20px; text-align: center; color: var(--dim); }
+.message-screen.error { color: var(--bad); }
+
+.filter { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.turn { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 6px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; border-radius: 0; padding: 6px 10px 6px 7px; background: none; white-space: normal; }
+.turn:hover { background: var(--bg); }
+.turn.current { background: var(--accent-soft); border-left-color: var(--accent); }
+.turn .n { font-variant-numeric: tabular-nums; color: var(--dim); }
+.turn .said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.turn.discarded .said { color: var(--dim); text-decoration: line-through; }
+.turn .marks { grid-column: 2; font-size: 12px; line-height: 1.4; }
+.bad { color: var(--bad); } .warn { color: var(--warn); } .good { color: var(--good); }
+
+.row { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.row.user { margin-left: 56px; }
+.row.assistant { margin-right: 56px; }
+.row.new { border-color: var(--accent); }
+.row.edited { border-color: var(--warn); }
+.row.gone { background: var(--bad-soft); border: 1px dashed var(--bad); }
+.row.gone.soft { background: none; border-color: var(--dim); }
+.row.gone .text { text-decoration: line-through; text-decoration-thickness: 1px; }
+.head { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-size: 13px; color: var(--dim); margin-bottom: 2px; }
+.head .role { font-weight: 600; color: var(--ink); }
+.tag { font-weight: 600; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.text.folded { max-height: 7.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.was { margin-top: 4px; font-size: 13.5px; color: var(--dim); }
+.skip { display: block; width: 100%; margin: 0 0 8px; border-style: dashed; background: none; color: var(--dim); font-size: 13.5px; }
+
+.call { margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); text-decoration: none; }
+.call > div { padding: 6px 10px; }
+.call .name { font-family: var(--mono); font-size: 13px; font-weight: 600; background: var(--code); overflow-wrap: anywhere; }
+.call dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1px 12px; margin: 0; font-size: 13.5px; }
+.call dt { color: var(--dim); font-family: var(--mono); font-size: 12.5px; }
+.call dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.call .result { border-top: 1px solid var(--line); font-size: 13px; }
+.call pre, pre.block { margin: 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.section { margin: 22px 0 10px; }
+.answer { border: 2px solid var(--accent); }
+.answer.discarded { border-style: dashed; border-color: var(--dim); }
+.fate { margin-top: 8px; font-size: 13.5px; }
+.diff { margin-top: 8px; font: 12.5px/1.5 var(--mono); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.diff div { padding: 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+.diff .add { background: var(--good-soft); color: var(--good); }
+.diff .del { background: var(--bad-soft); color: var(--bad); }
+.diff .gap { color: var(--dim); }
+details { margin-top: 8px; font-size: 13.5px; }
+summary { cursor: pointer; color: var(--accent); }
+
+.track { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.track .mono { overflow-wrap: anywhere; font-weight: 600; }
+.track.future { opacity: .5; }
+.track .args { color: var(--dim); font-size: 12.5px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.keys { margin-top: 18px; font-size: 13px; color: var(--dim); }
+kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+@media (max-width: 1150px) {
+  main { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  #calls { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 28vh; }
+}
+@media (max-width: 700px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  #turns { max-height: 22vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  #nav { margin-left: 0; }
+  .row.user { margin-left: 20px; } .row.assistant { margin-right: 20px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <label class="field">Шлюз <select id="gateway"></select></label>
+    <form id="open">
+      <input id="id" aria-label="ID сессии или его часть" placeholder="ID сессии или его часть" autocomplete="off" spellcheck="false">
+      <button class="primary">Открыть</button>
+    </form>
+    <button id="back" hidden>К списку сессий</button>
+    <div id="nav" hidden>
+      <button id="prev">← Назад</button>
+      <span id="where"></span>
+      <button id="next">Вперёд →</button>
+      <button id="problem" class="problem">К следующей потере</button>
+    </div>
+  </div>
+  <div id="summary" aria-live="polite"></div>
+</header>
+<main id="main"></main>
+
+<script>
+"use strict";
+const FOLD_CHARS = 700;      // longer texts start folded
+const KEEP_AROUND = 3;       // unchanged messages shown next to a change
+const LABELS = {
+  "!call_lost": "вызов потерян", "!call_removed": "вызов удалён из истории", "!call_cut": "ответ вернулся без вызова",
+  "!history_gone": "сообщение удалено", "!text_call": "вызов написан текстом", "!tools_gone": "инструменты не переданы",
+  "call_late": "вызов появится позже", "answer_gone": "ответ не попал в историю", "edited": "реплика изменена",
+};
+const $ = (id) => document.getElementById(id);
+const PAGE_SIZES = [25, 50, 100, 200];
+const FULL_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const list = { gateway: "", days: 1, limit: 50, offset: 0, q: "" };
+let data = null, current = 0, showAll = false, hideDiscarded = false, loading = 0;
+
+/* Build an element. Text always goes in as text: sessions hold whatever callers and tools said. */
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === undefined || value === false || value === null) continue;
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (name === "class") node.className = value;
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  node.append(...present(children));
+  return node;
+}
+
+/* The DOM prints null and false as words; optional children are dropped instead. */
+function present(children) {
+  return children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false && child !== "");
+}
+function fill(node, ...children) { node.replaceChildren(...present(children)); }
+
+const plural = (n, one, few, many) => {
+  const tens = n % 100, ones = n % 10;
+  return `${n} ${tens > 10 && tens < 20 ? many : ones === 1 ? one : ones > 1 && ones < 5 ? few : many}`;
+};
+const number = (n) => Number(n).toLocaleString("ru-RU");
+const isProblem = (step) => step.events.some((event) => event.startsWith("!"));
+
+function textOf(message) {
+  const content = message.content;
+  if (content === null || content === undefined) return "";
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.map((part) => part.type === "text" ? part.text : `[${part.type}]`).join("\n");
+  return JSON.stringify(content);
+}
+
+function pretty(text) {
+  if (typeof text !== "string") return JSON.stringify(text, null, 2);
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+}
+
+/* A text that starts folded when it is long. */
+function foldable(text, tag = "div", cls = "text") {
+  const body = el(tag, { class: cls }, text);
+  if (text.length <= FOLD_CHARS) return [body];
+  const box = el("div", { class: "text folded" }, body);
+  const button = el("button", { class: "link", type: "button", "aria-expanded": "false", onclick: () => {
+    const folded = box.classList.toggle("folded");
+    button.textContent = folded ? `Развернуть (${number(text.length)} симв.)` : "Свернуть";
+    button.setAttribute("aria-expanded", String(!folded));
+  } }, `Развернуть (${number(text.length)} симв.)`);
+  return [box, button];
+}
+
+/* ---------------------------------------------------------------- loading */
+
+async function ask(path, params = {}) {
+  const response = await fetch(`${path}?${new URLSearchParams(params)}`);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+  return body;
+}
+
+const address = (gateway, id, turn) => "#" + [gateway, id, turn].filter((part) => part !== undefined).map(encodeURIComponent).join("/");
+
+async function load(id, turn) {
+  const ticket = ++loading;
+  screen("Загружаю сессию…");
+  $("back").hidden = false;
+  let body;
+  try {
+    body = await ask("/api/session", { id, gateway: list.gateway });
+  } catch (error) {
+    if (ticket === loading) screen(error.message || "Не удалось загрузить сессию", true, () => load(id, turn));
+    return;
+  }
+  if (ticket !== loading) return;
+  if (!body.steps.length) { screen("В этой сессии нет ни одного хода."); return; }
+  data = body;
+  // The session may have been found in another gateway than the chosen one.
+  chooseGateway(body.gateway);
+  const first = data.steps.findIndex(isProblem);
+  layout();
+  go(turn ?? Math.max(first, 0));
+}
+
+/* ---------------------------------------------------------------- list of sessions */
+
+function chooseGateway(name) {
+  if (list.gateway !== name) list.offset = 0;
+  list.gateway = name;
+  $("gateway").value = name;
+}
+
+async function showList({ refresh = false, open = false } = {}) {
+  const ticket = ++loading;
+  const box = $("list");
+  if (box) box.setAttribute("aria-busy", "true"); else screen("Загружаю список. На проде это занимает несколько секунд…");
+  $("back").hidden = true;
+  let page;
+  try {
+    page = await ask("/api/sessions", { ...list, refresh: refresh ? "1" : "0" });
+  } catch (error) {
+    if (ticket === loading) screen(error.message || "Не удалось загрузить список", true, () => showList());
+    return;
+  }
+  if (ticket !== loading) return;
+  if (open && page.total === 1) { location.hash = address(list.gateway, page.rows[0].session_id); return; }
+  if (open && page.total === 0) { location.hash = address(list.gateway, list.q); return; }
+  if (page.offset && page.offset >= page.total) { list.offset = 0; showList(); return; }
+  data = null;
+  $("nav").hidden = true;
+  $("summary").replaceChildren();
+  const link = address(list.gateway);
+  if (!location.hash) history.replaceState(null, "", link);
+  else if (location.hash !== link) history.pushState(null, "", link);
+  renderList(page);
+}
+
+const clock = (value, options) => value ? new Date(value).toLocaleString("ru-RU", options) : "нет данных";
+
+function duration(row) {
+  const seconds = Math.round((new Date(row.updated_at) - new Date(row.created_at)) / 1000);
+  if (!Number.isFinite(seconds)) return "";
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function marked(id) {
+  const at = list.q ? id.toLowerCase().indexOf(list.q.toLowerCase()) : -1;
+  return at < 0 ? id : [id.slice(0, at), el("mark", {}, id.slice(at, at + list.q.length)), id.slice(at + list.q.length)];
+}
+
+function choice(label, name, options) {
+  return el("label", { class: "field" }, label, el("select", { onchange: (event) => {
+    list[name] = Number(event.target.value); list.offset = 0; remember(); showList();
+  } }, options.map(([value, text]) => el("option", { value: String(value), selected: list[name] === value }, text))));
+}
+
+function renderList(page) {
+  const pages = Math.max(1, Math.ceil(page.total / list.limit)), number_ = Math.floor(page.offset / list.limit) + 1;
+  const turnTo = (n) => { list.offset = (n - 1) * list.limit; showList(); };
+  const day = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" };
+  const box = el("div", {},
+    el("div", { class: "tools" },
+      choice("Показывать по", "limit", PAGE_SIZES.map((n) => [n, String(n)])),
+      choice("За", "days", days.map((n) => [n, { 1: "сутки", 3: "3 дня", 7: "неделю" }[n] || `${n} дн.`])),
+      el("button", { type: "button", onclick: () => showList({ refresh: true }) }, "Обновить"),
+      el("span", { class: "dim" }, `список на ${clock(page.loaded_at, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}, обновляется не чаще раза в минуту`)),
+    page.rows.length ? el("div", { class: "table" }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Последний запрос"), el("th", { class: "num" }, "Длилась"), el("th", { class: "num" }, "Ходов"), el("th", { class: "num" }, "Сообщений"), el("th", {}, "ID сессии"))),
+      el("tbody", {}, page.rows.map((row) => {
+        const link = address(list.gateway, row.session_id);
+        return el("tr", { onclick: (event) => { if (!event.target.closest("a")) location.hash = link; } },
+          el("td", {}, clock(row.updated_at, day)), el("td", { class: "num" }, duration(row)),
+          el("td", { class: "num" }, String(row.turn_cnt)), el("td", { class: "num" }, String(row.message_cnt)),
+          el("td", {}, el("a", { href: link }, marked(row.session_id))));
+      }))))
+      : el("div", { class: "message-screen" }, list.q ? "За этот период таких ID нет. Если ввести ID целиком, найдётся и более старая сессия." : "За этот период сессий нет."),
+    el("div", { class: "pager" },
+      el("button", { type: "button", disabled: number_ <= 1, onclick: () => turnTo(1) }, "В начало"),
+      el("button", { type: "button", disabled: number_ <= 1, onclick: () => turnTo(number_ - 1) }, "← Новее"),
+      el("span", {}, `страница ${number(number_)} из ${number(pages)}`),
+      el("button", { type: "button", disabled: number_ >= pages, onclick: () => turnTo(number_ + 1) }, "Старее →"),
+      el("span", { class: "dim" }, `всего ${plural(page.total, "сессия", "сессии", "сессий")}`)));
+  fill($("main"), el("section", { id: "list", "aria-label": "Сессии" }, box));
+}
+
+/* Per-browser convenience only; the page works without it. */
+function remember() {
+  try { localStorage.setItem("player", JSON.stringify({ gateway: list.gateway, limit: list.limit })); } catch { /* storage is off */ }
+}
+function recall() {
+  try { return JSON.parse(localStorage.getItem("player")) || {}; } catch { return {}; }
+}
+
+function screen(text, error = false, retry = null) {
+  data = null;
+  $("nav").hidden = true;
+  $("summary").replaceChildren();
+  $("main").replaceChildren(el("div", { class: `message-screen${error ? " error" : ""}`, role: error ? "alert" : "status" }, el("p", {}, text),
+    retry ? el("button", { type: "button", onclick: retry }, "Повторить") : ""));
+}
+
+function layout() {
+  const lost = data.calls.filter((call) => ["lost", "removed"].includes(call.fate)).length;
+  const discarded = data.steps.filter((step) => step.discarded).length;
+  const started = new Date(data.metadata.created_at);
+  fill($("summary"),
+    el("span", {}, "Шлюз ", el("b", {}, data.gateway)),
+    el("span", {}, "Начало ", el("b", {}, started.toLocaleString("ru-RU"))),
+    el("span", {}, el("b", {}, plural(data.steps.length, "ход", "хода", "ходов"))),
+    el("span", {}, el("b", {}, plural(data.calls.length, "вызов", "вызова", "вызовов")), " инструментов"),
+    lost ? el("span", { class: "bad" }, "потеряно вызовов: ", el("b", {}, String(lost))) : el("span", {}, "потерянных вызовов нет"),
+    discarded ? el("span", {}, "отброшено ответов: ", el("b", {}, String(discarded))) : null,
+  );
+  $("nav").hidden = false;
+  $("main").replaceChildren(
+    el("nav", { id: "turns", "aria-label": "Ходы" }),
+    el("section", { id: "stage", tabindex: "-1" }, el("div", { id: "column" })),
+    el("aside", { id: "calls", "aria-label": "Вызовы инструментов" }),
+  );
+}
+
+/* ---------------------------------------------------------------- moving */
+
+const visible = (index) => !(hideDiscarded && data.steps[index].discarded);
+
+function neighbour(direction, test = visible) {
+  for (let i = current + direction; i >= 0 && i < data.steps.length; i += direction) if (test(i)) return i;
+  return -1;
+}
+
+function go(index) {
+  if (!data || index < 0) return;
+  current = Math.min(index, data.steps.length - 1);
+  history.replaceState(null, "", address(data.gateway, data.metadata.session_id, current));
+  $("id").value = data.metadata.session_id;
+  render();
+}
+
+function render() {
+  const nextProblem = neighbour(1, (i) => isProblem(data.steps[i]));
+  $("where").textContent = `ход ${current} из ${data.steps.length - 1}`;
+  $("prev").disabled = neighbour(-1) < 0;
+  $("next").disabled = neighbour(1) < 0;
+  $("problem").disabled = nextProblem < 0;
+  renderTurns();
+  renderCalls();
+  renderStage();
+}
+
+$("prev").addEventListener("click", () => go(neighbour(-1)));
+$("next").addEventListener("click", () => go(neighbour(1)));
+$("problem").addEventListener("click", () => go(neighbour(1, (i) => isProblem(data.steps[i]))));
+$("open").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const id = $("id").value.trim();
+  clearTimeout(typing);
+  if (FULL_ID.test(id)) {
+    $("id").blur();
+    const link = address(list.gateway, id);
+    if (location.hash === link) load(id); else location.hash = link;
+    return;
+  }
+  // A part of an ID: open the only match, or show all of them.
+  list.q = id; list.offset = 0;
+  showList({ open: Boolean(id) });
+});
+// The list narrows down while the ID is being typed.
+let typing = 0;
+$("id").addEventListener("input", () => {
+  clearTimeout(typing);
+  if (data) return;
+  typing = setTimeout(() => { list.q = $("id").value.trim(); list.offset = 0; showList(); }, 250);
+});
+$("gateway").addEventListener("change", (event) => {
+  chooseGateway(event.target.value); remember(); location.hash = address(list.gateway);
+});
+$("back").addEventListener("click", () => { location.hash = address(list.gateway); });
+document.addEventListener("keydown", (event) => {
+  if (!data || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("#id, select")) return;
+  if (event.key === "ArrowLeft") go(neighbour(-1));
+  else if (event.key === "ArrowRight") go(neighbour(1));
+  else if (event.code === "KeyN") go(neighbour(event.shiftKey ? -1 : 1, (i) => isProblem(data.steps[i])));
+  else return;
+  event.preventDefault();
+});
+/* The address is #gateway for the list and #gateway/session/turn for a session. */
+function route() {
+  const [gateway, id, turn] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  if (gateways.includes(gateway)) chooseGateway(gateway);
+  if (!id) { $("id").value = list.q; showList(); return; }
+  const index = /^\d+$/.test(turn || "") ? Number(turn) : undefined;
+  $("id").value = id;
+  if (data && data.metadata.session_id === id && data.gateway === gateway && index !== undefined) go(index); else load(id, index);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------------------------------------------------------- list of turns */
+
+function renderTurns() {
+  const box = $("turns"), scroll = box.scrollTop;
+  const discarded = data.steps.some((step) => step.discarded);
+  fill(box,
+    discarded ? el("label", { class: "filter" }, el("input", { type: "checkbox", checked: hideDiscarded, onchange: (event) => {
+      hideDiscarded = event.target.checked; render();
+    } }), "Скрыть отброшенные ходы") : "",
+    ...data.steps.map((step, index) => {
+      if (!visible(index) && index !== current) return "";
+      const output = data.messages[step.output];
+      const said = output ? textOf(output).trim() : "";
+      const names = output ? (output.tool_calls || []).map((call) => call.function.name) : [];
+      const marks = [];
+      if (names.length) marks.push(el("div", { class: "mono" }, `⚙ ${names.join(", ")}`));
+      for (const event of step.events) if (event.startsWith("!")) marks.push(el("div", { class: "bad" }, LABELS[event]));
+      if (step.discarded) marks.push(el("div", { class: "dim" }, "ответ отброшен"));
+      return el("button", { type: "button", class: `turn${index === current ? " current" : ""}${step.discarded ? " discarded" : ""}`,
+        "aria-current": index === current ? "step" : undefined, onclick: () => go(index) },
+        el("span", { class: "n" }, String(index)),
+        el("span", { class: "said" }, said || (names.length ? "вызов без слов" : "нет ответа")),
+        marks.length ? el("span", { class: "marks" }, marks) : null);
+    }));
+  box.scrollTop = scroll;
+  const active = box.querySelector(".current");
+  if (active) {
+    const area = box.getBoundingClientRect(), line = active.getBoundingClientRect();
+    if (line.top < area.top + 44) box.scrollTop -= area.top + 44 - line.top;
+    if (line.bottom > area.bottom) box.scrollTop += line.bottom - area.bottom;
+  }
+}
+
+/* ---------------------------------------------------------------- calls of the session */
+
+function callState(call) {
+  if (call.turn > current) return ["future", "", `будет на ходе ${call.turn}`];
+  if (call.turn === current) return ["now", "good", "вызван на этом ходе"];
+  const state = call.states[current - call.turn - 1];
+  if (state === "H") return ["", "good", "в истории вместе с результатом"];
+  if (state === "C") return ["", "warn", "в истории, но без результата"];
+  if (state === "S") return ["", "bad", "в истории нет, остался только в system"];
+  if (call.fate === "discarded") return ["", "dim", "отброшен вместе с ответом"];
+  return ["", "bad", "в запросе нет"];
+}
+
+function renderCalls() {
+  fill($("calls"),
+    el("h2", {}, `Вызовы на момент хода ${current}`),
+    data.calls.length ? null : el("p", { class: "dim" }, "Модель ни разу не вызвала инструмент."),
+    ...data.calls.map((call) => {
+      const [when, tone, label] = callState(call);
+      return el("div", { class: `track ${when}` },
+        el("div", {}, el("button", { type: "button", class: "link", onclick: () => go(call.turn) }, `ход ${call.turn}`), " ", el("span", { class: "mono" }, call.name)),
+        el("div", { class: "args mono" }, typeof call.arguments === "string" ? call.arguments : JSON.stringify(call.arguments)),
+        el("div", { class: tone }, label));
+    }),
+    el("div", { class: "keys" }, el("kbd", {}, "←"), " ", el("kbd", {}, "→"), " листать, ", el("kbd", {}, "N"), " к следующей потере, ", el("kbd", {}, "Shift N"), " к предыдущей"),
+  );
+}
+
+/* ---------------------------------------------------------------- one turn */
+
+function callCard(call, resultText, note) {
+  let args = call.function.arguments, table = null;
+  try { args = typeof args === "string" ? JSON.parse(args || "{}") : args; } catch { /* shown as it is */ }
+  if (args && typeof args === "object" && !Array.isArray(args)) {
+    const names = Object.keys(args);
+    table = names.length
+      ? el("dl", {}, names.map((name) => [el("dt", {}, name), el("dd", {}, typeof args[name] === "string" ? args[name] : JSON.stringify(args[name]))]))
+      : el("span", { class: "dim" }, "без аргументов");
+  } else table = el("pre", {}, String(args));
+  return el("div", { class: "call" },
+    el("div", { class: "name" }, call.function.name),
+    el("div", {}, table),
+    resultText !== undefined ? el("div", { class: "result" }, el("div", { class: "dim" }, "Результат"), foldable(pretty(resultText), "pre", "")) : null,
+    note ? el("div", { class: "result" }, note) : null);
+}
+
+function track(id) { return data.calls.find((call) => call.id === id); }
+
+function originNote(digest) {
+  const origin = data.origins[digest];
+  if (!origin) return null;
+  if (origin.platform) return el("span", {}, "модель этого не говорила: вставила платформа");
+  return el("span", {}, `ответ хода ${origin.turn}${origin.changed ? ", текст изменён" : ""}`);
+}
+
+function rowCard(row, results) {
+  const message = data.messages[row.message];
+  const role = message.role, text = textOf(message);
+  const tags = [];
+  let soft = false;
+  if (row.kind === "new") tags.push(el("span", { class: "tag", style: "color:var(--accent)" }, "новое"));
+  if (row.kind === "edited") tags.push(el("span", { class: "tag warn" }, row.moved ? "дополнено и перенесено ниже" : "изменено"));
+  if (row.kind === "gone") {
+    const fates = row.calls || [];
+    if (fates.includes("lost")) tags.push(el("span", { class: "tag bad" }, "платформа убрала ответ вместе с вызовом"));
+    else if (fates.includes("removed")) tags.push(el("span", { class: "tag bad" }, "вызов удалён из истории"));
+    else if (fates.includes("late") || fates.includes("kept")) { soft = true; tags.push(el("span", { class: "tag warn" }, "вернётся в историю позже")); }
+    else if (row.discarded) { soft = true; tags.push(el("span", { class: "tag" }, "ответ отброшен: платформа закрыла запрос раньше")); }
+    else if (row.answer_of !== undefined) { soft = true; tags.push(el("span", { class: "tag warn" }, "ответ не попал в историю")); }
+    else tags.push(el("span", { class: "tag bad" }, "удалено из истории"));
+    if (row.answer_of !== undefined) tags.push(el("span", {}, `ответ хода ${row.answer_of}`));
+  }
+  if (row.without_calls) tags.push(el("span", { class: "tag bad" }, `вернулся без вызова ${row.without_calls.join(", ")}`));
+  if (row.kind !== "gone" && role === "assistant") tags.push(originNote(row.message));
+
+  const calls = (message.tool_calls || []).map((call) => {
+    const known = track(call.id);
+    if (row.kind === "gone") {
+      const ledger = known && known.ledger;
+      return callCard(call, ledger ? ledger.outcome ?? `статус: ${ledger.status}` : undefined,
+        ledger ? el("span", { class: "bad" }, "Вызов выполнен, но результат остался только в служебном блоке system.")
+          : el("span", { class: "dim" }, "Результата нет ни в истории, ни в system."));
+    }
+    const result = results.get(call.id);
+    return callCard(call, result === undefined ? undefined : textOf(data.messages[result]),
+      result === undefined ? el("span", { class: "warn" }, "Результата в запросе нет.") : null);
+  });
+  return el("article", { class: `row ${role} ${row.kind}${soft ? " soft" : ""}` },
+    el("div", { class: "head" }, el("span", { class: "role" }, role), tags),
+    text ? foldable(role === "tool" ? pretty(text) : text.trim(), role === "tool" ? "pre" : "div", role === "tool" ? "block" : "text") : null,
+    row.was ? el("div", { class: "was" }, "Было: ", textOf(data.messages[row.was]).trim() || "вызов без слов") : null,
+    calls);
+}
+
+function systemCard(step) {
+  if (!step.system) return null;
+  const text = textOf(data.messages[step.system]);
+  const before = current ? data.messages[data.steps[current - 1].system] : null;
+  const delta = before ? text.length - textOf(before).length : 0;
+  const body = el("div", { hidden: true, class: "text", style: "margin-top:8px" });
+  const show = el("button", { class: "link", type: "button", onclick: () => {
+    if (!body.firstChild) body.append(text);
+    body.hidden = !body.hidden;
+    show.textContent = body.hidden ? "Показать целиком" : "Свернуть";
+  } }, "Показать целиком");
+  return el("article", { class: `row system${step.system_diff ? " edited" : ""}` },
+    el("div", { class: "head" }, el("span", { class: "role" }, "system"), `${number(text.length)} симв.`,
+      step.system_diff ? el("span", { class: "tag warn" }, `изменён${delta ? `, ${delta > 0 ? "+" : "−"}${number(Math.abs(delta))}` : ""}`) : (current ? "без изменений" : null),
+      show),
+    step.system_diff ? el("details", {}, el("summary", {}, "Что изменилось"),
+      el("div", { class: "diff" }, step.system_diff.map(([sign, line]) =>
+        el("div", { class: { "+": "add", "-": "del" }[sign] || "gap" }, sign === "@" ? "⋯" : `${sign} ${line}`)))) : null,
+    body);
+}
+
+function toolsCard(step) {
+  const previous = current ? data.steps[current - 1].tools : null;
+  if (step.events.includes("!tools_gone")) return el("article", { class: "row gone" }, el("div", { class: "head" }, el("span", { class: "role" }, "tools"), el("span", { class: "tag bad" }, "инструменты на этом ходе не переданы: вызвать модель ничего не может")));
+  const added = previous && previous.length ? step.tools.filter((name) => !previous.includes(name)) : [];
+  const gone = previous ? previous.filter((name) => !step.tools.includes(name)) : [];
+  return el("details", { style: "margin:0 0 12px" },
+    el("summary", {}, step.tools.length ? `Инструменты: ${step.tools.length}` : "Инструменты не переданы",
+      added.length ? `, добавлены: ${added.join(", ")}` : "", gone.length ? `, убраны: ${gone.join(", ")}` : ""),
+    el("div", { class: "mono", style: "padding-top:6px" }, step.tools.join(", ")));
+}
+
+function answerFate(step) {
+  if (current === data.steps.length - 1) return null;
+  const rows = data.steps[current + 1].rows;
+  const lost = rows.find((row) => row.kind === "gone" && row.answer_of === current);
+  if (!lost) return el("div", { class: "fate good" }, "На следующем ходе ответ есть в истории.");
+  if (step.discarded) return el("div", { class: "fate dim" }, "Платформа закрыла запрос, не дождавшись конца ответа. В историю он не попал.");
+  if ((lost.calls || []).some((fate) => fate === "lost" || fate === "removed")) return el("div", { class: "fate bad" }, "На следующем ходе этого вызова в истории нет.");
+  return el("div", { class: "fate warn" }, "На следующем ходе этого ответа в истории нет.");
+}
+
+function answerCard(step) {
+  const turn = data.turns[current], message = data.messages[step.output];
+  const usage = turn.usage || {}, facts = [];
+  if (typeof turn.e2e_sec === "number") facts.push(`${turn.e2e_sec.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} с`);
+  if (usage.prompt_tokens) facts.push(`вход ${number(usage.prompt_tokens)} ток.`);
+  if (usage.completion_tokens) facts.push(`выход ${number(usage.completion_tokens)} ток.`);
+  if (turn.finish_reason) facts.push(turn.finish_reason);
+  const text = message ? textOf(message).trim() : "";
+  return el("article", { class: `row answer${step.discarded ? " discarded" : ""}` },
+    el("div", { class: "head" }, el("span", {}, facts.join(" · ")),
+      step.text_call ? el("span", { class: "tag bad" }, "вызов написан текстом и не выполнится") : null),
+    turn.error ? el("div", { class: "bad" }, `Ошибка: ${turn.error.message || turn.error.type || JSON.stringify(turn.error)}`) : null,
+    message && message.reasoning_content ? el("details", {}, el("summary", {}, "Размышления"), el("div", { class: "text" }, message.reasoning_content)) : null,
+    text ? foldable(text) : (message ? null : el("div", { class: "dim" }, "Модель не ответила.")),
+    ((message && message.tool_calls) || []).map((call) => callCard(call)),
+    answerFate(step),
+    el("details", {}, el("summary", {}, "Параметры запроса"),
+      el("pre", { class: "block" }, JSON.stringify({ request_id: turn.request_id, started_at: turn.started_at, delivery: turn.delivery, model: turn.model, params: turn.params, overridden: turn.overridden }, null, 2))));
+}
+
+function renderStage() {
+  const step = data.steps[current], turn = data.turns[current];
+  // A tool result is shown inside the card of its call, so its own row is left out.
+  const called = new Set(), results = new Map();
+  for (const row of step.rows) {
+    if (row.kind === "gone") continue;
+    const message = data.messages[row.message];
+    for (const call of message.tool_calls || []) called.add(call.id);
+    if (message.tool_call_id && called.has(message.tool_call_id)) results.set(message.tool_call_id, row.message);
+  }
+  const rows = step.rows.filter((row) => row.kind === "gone" || !results.has(data.messages[row.message].tool_call_id));
+  const changed = (row) => row.kind !== "same" || (data.messages[row.message].tool_calls || []).some((call) => {
+    const known = track(call.id);
+    return known && known.turn === current - 1;
+  });
+
+  const cards = [];
+  let hidden = 0;
+  rows.forEach((row, i) => {
+    const near = showAll || current === 0 || i >= rows.length - KEEP_AROUND
+      || rows.slice(Math.max(0, i - KEEP_AROUND), i + KEEP_AROUND + 1).some(changed);
+    if (!near) { hidden += 1; return; }
+    if (hidden) cards.push(skipButton(hidden));
+    hidden = 0;
+    cards.push(rowCard(row, results));
+  });
+  if (hidden) cards.push(skipButton(hidden));
+
+  const at = new Date(turn.started_at).toLocaleTimeString("ru-RU");
+  fill($("column"),
+    el("h2", {}, `Что получила модель, ${at}`,
+      showAll ? [" · ", el("button", { class: "link", type: "button", onclick: () => { showAll = false; renderStage(); } }, "свернуть неизменившееся")] : null),
+    systemCard(step), toolsCard(step), ...cards,
+    el("h2", { class: "section" }, "Что ответила модель"), answerCard(step));
+  const focus = $("column").querySelector(".row.gone:not(.soft), .row.gone, .row.edited:not(.system), .row.new");
+  $("stage").scrollTop = 0;
+  if (focus) {
+    const offset = focus.getBoundingClientRect().top - $("stage").getBoundingClientRect().top;
+    if (offset > $("stage").clientHeight * 0.6) $("stage").scrollTop = offset - 120;
+  }
+}
+
+function skipButton(count) {
+  return el("button", { type: "button", class: "skip", onclick: () => { showAll = true; renderStage(); } },
+    `Показать ещё ${plural(count, "сообщение", "сообщения", "сообщений")} без изменений`);
+}
+
+let gateways = [], days = [1];
+async function start() {
+  let setup;
+  try { setup = await ask("/api/gateways"); } catch (error) { screen(error.message || "Сервер не отвечает", true, start); return; }
+  ({ gateways, days } = setup);
+  fill($("gateway"), gateways.map((name) => el("option", { value: name }, name)));
+  const saved = recall();
+  if (PAGE_SIZES.includes(saved.limit)) list.limit = saved.limit;
+  chooseGateway(gateways.includes(saved.gateway) ? saved.gateway : gateways[0]);
+  route();
+}
+start();
+</script>
+</body>
+</html>
