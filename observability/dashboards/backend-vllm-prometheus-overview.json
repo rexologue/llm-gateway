@@ -19,23 +19,28 @@
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
   "id": null,
-  "links": [],
   "panels": [
     {
-      "id": 88,
-      "type": "text",
-      "title": "Что это и как читать",
       "gridPos": {
-        "h": 7,
+        "h": 8,
         "w": 24,
         "x": 0,
         "y": 0
       },
+      "id": 88,
       "options": {
-        "mode": "markdown",
-        "content": "## ⚠️ Если везде «No Data»\n\nЭто **не значит**, что метрики не экспортируются. Сначала убедитесь, что выбран **правильный Data Source** в переменных дашборда (сверху) — без этого панели не найдут данные. После выбора нажмите Refresh.\n\n---\n\n## Как пользоваться\n\nМетрики inference-бэкенда **vLLM**. Две переменные: **Движок** (`engine`, ENGINE_ID) — метрики движка; **Машина** (`host`, HOST_ID) — метрики узла и GPU. Выбираются независимо; движок работает и в дашбордах шлюза, Loki и Tempo. Секции: очереди и running/waiting запросы, throughput, латентности (TTFT/TPOT), KV-cache, GPU. Наведите курсор на график для деталей.\n"
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "## ⚠️ Если везде «No Data»\n\nЭто **не значит**, что метрики не экспортируются. Сначала убедитесь, что выбран **правильный Data Source** в переменных дашборда (сверху) — без этого панели не найдут данные. После выбора нажмите Refresh.\n\n---\n\n## Как пользоваться\n\nМетрики inference-бэкенда **vLLM**. Две переменные: **Движок** (`engine`, ENGINE_ID) — метрики движка; **Машина** (`host`, HOST_ID) — метрики узла и GPU. Выбираются независимо; движок работает и в дашбордах шлюза, Loki и Tempo. Секции: очереди и running/waiting запросы, throughput, латентности (TTFT/TPOT), KV-cache, GPU. Наведите курсор на график для деталей.\n",
+        "mode": "markdown"
       },
-      "transparent": false
+      "pluginVersion": "13.2.4",
+      "targets": [],
+      "title": "Что это и как читать",
+      "type": "text"
     },
     {
       "collapsed": false,
@@ -43,10 +48,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 7
+        "y": 8
       },
-      "id": 1,
-      "panels": [],
+      "id": 90,
       "title": "Overview",
       "type": "row"
     },
@@ -55,13 +59,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Running requests. Main query: sum(vllm:num_requests_running{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -80,14 +84,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 8
+        "y": 9
       },
       "id": 2,
       "options": {
@@ -107,7 +110,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -120,21 +123,20 @@
         }
       ],
       "title": "Running requests",
-      "type": "stat",
-      "description": "Running requests. Main query: sum(vllm:num_requests_running{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Waiting requests. Main query: sum(vllm:num_requests_waiting{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -153,14 +155,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 3,
-        "y": 8
+        "y": 9
       },
       "id": 3,
       "options": {
@@ -180,7 +181,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -193,21 +194,20 @@
         }
       ],
       "title": "Waiting requests",
-      "type": "stat",
-      "description": "Waiting requests. Main query: sum(vllm:num_requests_waiting{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "HTTP RPS. Main query: sum(rate(http_requests_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -226,14 +226,13 @@
             ]
           },
           "unit": "reqps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 6,
-        "y": 8
+        "y": 9
       },
       "id": 4,
       "options": {
@@ -253,7 +252,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -266,21 +265,20 @@
         }
       ],
       "title": "HTTP RPS",
-      "type": "stat",
-      "description": "HTTP RPS. Main query: sum(rate(http_requests_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Completed req/s. Main query: sum(rate(vllm:request_success_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -299,14 +297,13 @@
             ]
           },
           "unit": "reqps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 8
+        "y": 9
       },
       "id": 5,
       "options": {
@@ -326,7 +323,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -339,21 +336,20 @@
         }
       ],
       "title": "Completed req/s",
-      "type": "stat",
-      "description": "Completed req/s. Main query: sum(rate(vllm:request_success_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "TTFT p95. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -372,14 +368,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 8
+        "y": 9
       },
       "id": 6,
       "options": {
@@ -399,7 +394,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -412,21 +407,20 @@
         }
       ],
       "title": "TTFT p95",
-      "type": "stat",
-      "description": "TTFT p95. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "E2E p95. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:e2e_request_latency_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -445,14 +439,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 8
+        "y": 9
       },
       "id": 7,
       "options": {
@@ -472,7 +465,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -485,21 +478,20 @@
         }
       ],
       "title": "E2E p95",
-      "type": "stat",
-      "description": "E2E p95. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:e2e_request_latency_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Prompt tok/s. Main query: sum(rate(vllm:prompt_tokens_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -518,14 +510,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 8
+        "y": 9
       },
       "id": 8,
       "options": {
@@ -545,7 +536,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -558,21 +549,20 @@
         }
       ],
       "title": "Prompt tok/s",
-      "type": "stat",
-      "description": "Prompt tok/s. Main query: sum(rate(vllm:prompt_tokens_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Generation tok/s. Main query: sum(rate(vllm:generation_tokens_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -591,14 +581,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 8
+        "y": 9
       },
       "id": 9,
       "options": {
@@ -618,7 +607,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -631,14 +620,14 @@
         }
       ],
       "title": "Generation tok/s",
-      "type": "stat",
-      "description": "Generation tok/s. Main query: sum(rate(vllm:generation_tokens_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Concurrency. Main query: sum(vllm:num_requests_running{engine=~\"$engine\"}); sum(vllm:num_requests_waiting{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -679,7 +668,6 @@
             }
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -694,14 +682,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 12
+        "y": 13
       },
       "id": 10,
       "options": {
@@ -717,7 +704,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -739,14 +726,14 @@
         }
       ],
       "title": "Concurrency",
-      "type": "timeseries",
-      "description": "Concurrency. Main query: sum(vllm:num_requests_running{engine=~\"$engine\"}); sum(vllm:num_requests_waiting{engine=~\"$engine\"})"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Request rate. Main query: sum(rate(http_requests_total{engine=~\"$engine\"}[5m])); sum(rate(vllm:request_success_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -787,7 +774,6 @@
             }
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -802,14 +788,13 @@
             ]
           },
           "unit": "reqps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 12
+        "y": 13
       },
       "id": 11,
       "options": {
@@ -825,7 +810,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -847,14 +832,14 @@
         }
       ],
       "title": "Request rate",
-      "type": "timeseries",
-      "description": "Request rate. Main query: sum(rate(http_requests_total{engine=~\"$engine\"}[5m])); sum(rate(vllm:request_success_total{engine=~\"$engine\"}[5m]))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Token throughput. Main query: sum(rate(vllm:prompt_tokens_total{engine=~\"$engine\"}[5m])); sum(rate(vllm:generation_tokens_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -895,7 +880,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -910,14 +894,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 12
+        "y": 13
       },
       "id": 12,
       "options": {
@@ -933,7 +916,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -973,8 +956,130 @@
         }
       ],
       "title": "Token throughput",
-      "type": "timeseries",
-      "description": "Token throughput. Main query: sum(rate(vllm:prompt_tokens_total{engine=~\"$engine\"}[5m])); sum(rate(vllm:generation_tokens_total{engine=~\"$engine\"}[5m]))"
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Пиковое число успешных ответов в секунду по каждой модели за выбранный интервал. Считается по метрикам шлюза (gateway_request_e2e_seconds_count, метка model): vLLM относит запросы к LoRA (step-775) к базовой модели и разделить их не может.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "__systemRef": "hideSeriesFrom",
+            "matcher": {
+              "id": "byNames",
+              "options": {
+                "mode": "exclude",
+                "names": [
+                  "qwen35-35b-a3b"
+                ],
+                "prefix": "All except:",
+                "readOnly": true
+              }
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 89,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "max_over_time(\n  (\n    sum by (model) (\n      rate(gateway_request_e2e_seconds_count{engine=~\"$engine\",route=\"/v1/chat/completions\",result=\"success\"}[$__rate_interval])\n    )\n  )[$__range:30s]\n)\n",
+          "legendFormat": "{{model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Пиковая пропускная способность по каждой модели",
+      "type": "timeseries"
     },
     {
       "collapsed": false,
@@ -982,10 +1087,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 28
       },
-      "id": 13,
-      "panels": [],
+      "id": 91,
       "title": "Latency and request shape",
       "type": "row"
     },
@@ -994,6 +1098,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Core latency p50/p95. Main query: histogram_quantile(0.50, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1034,7 +1139,6 @@
             }
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1049,14 +1153,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 21
+        "y": 29
       },
       "id": 14,
       "options": {
@@ -1072,7 +1175,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1130,14 +1233,14 @@
         }
       ],
       "title": "Core latency p50/p95",
-      "type": "timeseries",
-      "description": "Core latency p50/p95. Main query: histogram_quantile(0.50, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Per-token latency. Main query: histogram_quantile(0.50, sum by (le) (rate(vllm:request_time_per_output_token_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(vllm:request_time_per_output_token_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1178,7 +1281,6 @@
             }
           },
           "decimals": 3,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1193,14 +1295,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 21
+        "y": 29
       },
       "id": 15,
       "options": {
@@ -1216,7 +1317,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1256,14 +1357,14 @@
         }
       ],
       "title": "Per-token latency",
-      "type": "timeseries",
-      "description": "Per-token latency. Main query: histogram_quantile(0.50, sum by (le) (rate(vllm:request_time_per_output_token_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(vllm:request_time_per_output_token_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Average request size. Main query: sum(rate(vllm:request_prompt_tokens_sum{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:request_prompt_tokens_count{engine=~\"$engine\"}[5m])), 1e-9); sum(rate(vllm:request_generation_tokens_sum{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:request_generation_tokens_count{engine=~\"$engine\"}[5m])), 1e-9)",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1304,7 +1405,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1319,14 +1419,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 37
       },
       "id": 16,
       "options": {
@@ -1342,7 +1441,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1382,14 +1481,14 @@
         }
       ],
       "title": "Average request size",
-      "type": "timeseries",
-      "description": "Average request size. Main query: sum(rate(vllm:request_prompt_tokens_sum{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:request_prompt_tokens_count{engine=~\"$engine\"}[5m])), 1e-9); sum(rate(vllm:request_generation_tokens_sum{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:request_generation_tokens_count{engine=~\"$engine\"}[5m])), 1e-9)"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Cache hit ratio and scheduler pressure. Main query: 100 * sum(rate(vllm:prefix_cache_hits_total{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:prefix_cache_queries_total{engine=~\"$engine\"}[5m])), 1e-9); 100 * sum(rate(vllm:external_prefix_cache_hits_total{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:external_prefix_cache_queries_total{engine=~\"$engine\"}[5m])), 1e-9)",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1430,7 +1529,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1445,14 +1543,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 12,
-        "y": 29
+        "y": 37
       },
       "id": 17,
       "options": {
@@ -1468,7 +1565,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1508,14 +1605,14 @@
         }
       ],
       "title": "Cache hit ratio and scheduler pressure",
-      "type": "timeseries",
-      "description": "Cache hit ratio and scheduler pressure. Main query: 100 * sum(rate(vllm:prefix_cache_hits_total{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:prefix_cache_queries_total{engine=~\"$engine\"}[5m])), 1e-9); 100 * sum(rate(vllm:external_prefix_cache_hits_total{engine=~\"$engine\"}[5m])) / clamp_min(sum(rate(vllm:external_prefix_cache_queries_total{engine=~\"$engine\"}[5m])), 1e-9)"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Preemptions. Main query: sum(rate(vllm:num_preemptions_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1556,7 +1653,6 @@
             }
           },
           "decimals": 3,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1571,14 +1667,13 @@
             ]
           },
           "unit": "ops"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 4,
         "x": 20,
-        "y": 29
+        "y": 37
       },
       "id": 18,
       "options": {
@@ -1594,7 +1689,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1607,8 +1702,7 @@
         }
       ],
       "title": "Preemptions",
-      "type": "timeseries",
-      "description": "Preemptions. Main query: sum(rate(vllm:num_preemptions_total{engine=~\"$engine\"}[5m]))"
+      "type": "timeseries"
     },
     {
       "collapsed": false,
@@ -1616,10 +1710,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 45
       },
-      "id": 19,
-      "panels": [],
+      "id": 92,
       "title": "GPU",
       "type": "row"
     },
@@ -1628,6 +1721,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU utilization by GPU. Main query: avg by (gpu) (DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1668,7 +1762,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1683,14 +1776,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 38
+        "y": 46
       },
       "id": 20,
       "options": {
@@ -1706,7 +1798,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1719,14 +1811,14 @@
         }
       ],
       "title": "GPU utilization by GPU",
-      "type": "timeseries",
-      "description": "GPU utilization by GPU. Main query: avg by (gpu) (DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU memory used by GPU. Main query: DCGM_FI_DEV_FB_USED{host=~\"$host\"}; DCGM_FI_DEV_FB_FREE{host=~\"$host\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1767,7 +1859,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1782,14 +1873,13 @@
             ]
           },
           "unit": "decmbytes"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 38
+        "y": 46
       },
       "id": 21,
       "options": {
@@ -1805,7 +1895,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1827,14 +1917,14 @@
         }
       ],
       "title": "GPU memory used by GPU",
-      "type": "timeseries",
-      "description": "GPU memory used by GPU. Main query: DCGM_FI_DEV_FB_USED{host=~\"$host\"}; DCGM_FI_DEV_FB_FREE{host=~\"$host\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU temperature by GPU. Main query: DCGM_FI_DEV_GPU_TEMP{host=~\"$host\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1875,7 +1965,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1890,14 +1979,13 @@
             ]
           },
           "unit": "celsius"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 4,
         "x": 16,
-        "y": 38
+        "y": 46
       },
       "id": 22,
       "options": {
@@ -1913,7 +2001,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -1926,14 +2014,14 @@
         }
       ],
       "title": "GPU temperature by GPU",
-      "type": "timeseries",
-      "description": "GPU temperature by GPU. Main query: DCGM_FI_DEV_GPU_TEMP{host=~\"$host\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU power by GPU. Main query: DCGM_FI_DEV_POWER_USAGE{host=~\"$host\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1974,7 +2062,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1989,14 +2076,13 @@
             ]
           },
           "unit": "watt"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 4,
         "x": 20,
-        "y": 38
+        "y": 46
       },
       "id": 23,
       "options": {
@@ -2012,7 +2098,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2025,21 +2111,20 @@
         }
       ],
       "title": "GPU power by GPU",
-      "type": "timeseries",
-      "description": "GPU power by GPU. Main query: DCGM_FI_DEV_POWER_USAGE{host=~\"$host\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU util avg. Main query: avg(DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -2060,14 +2145,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 46
+        "y": 54
       },
       "id": 24,
       "options": {
@@ -2087,7 +2171,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2100,21 +2184,20 @@
         }
       ],
       "title": "GPU util avg",
-      "type": "stat",
-      "description": "GPU util avg. Main query: avg(DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU mem util avg. Main query: 100 * sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"}) / clamp_min(sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"} + DCGM_FI_DEV_FB_FREE{host=~\"$host\"}), 1e-9)",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -2135,14 +2218,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 3,
-        "y": 46
+        "y": 54
       },
       "id": 25,
       "options": {
@@ -2162,7 +2244,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2175,21 +2257,20 @@
         }
       ],
       "title": "GPU mem util avg",
-      "type": "stat",
-      "description": "GPU mem util avg. Main query: 100 * sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"}) / clamp_min(sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"} + DCGM_FI_DEV_FB_FREE{host=~\"$host\"}), 1e-9)"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "XID errors. Main query: sum(DCGM_FI_DEV_XID_ERRORS{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2204,14 +2285,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 6,
-        "y": 46
+        "y": 54
       },
       "id": 26,
       "options": {
@@ -2231,7 +2311,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2244,21 +2324,20 @@
         }
       ],
       "title": "XID errors",
-      "type": "stat",
-      "description": "XID errors. Main query: sum(DCGM_FI_DEV_XID_ERRORS{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Row remap failures. Main query: sum(DCGM_FI_DEV_ROW_REMAP_FAILURE{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2273,14 +2352,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 46
+        "y": 54
       },
       "id": 27,
       "options": {
@@ -2300,7 +2378,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2313,21 +2391,20 @@
         }
       ],
       "title": "Row remap failures",
-      "type": "stat",
-      "description": "Row remap failures. Main query: sum(DCGM_FI_DEV_ROW_REMAP_FAILURE{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Correctable remapped rows. Main query: sum(DCGM_FI_DEV_CORRECTABLE_REMAPPED_ROWS{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2346,14 +2423,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 46
+        "y": 54
       },
       "id": 28,
       "options": {
@@ -2373,7 +2449,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2386,21 +2462,20 @@
         }
       ],
       "title": "Correctable remapped rows",
-      "type": "stat",
-      "description": "Correctable remapped rows. Main query: sum(DCGM_FI_DEV_CORRECTABLE_REMAPPED_ROWS{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Uncorrectable remapped rows. Main query: sum(DCGM_FI_DEV_UNCORRECTABLE_REMAPPED_ROWS{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2415,14 +2490,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 46
+        "y": 54
       },
       "id": 29,
       "options": {
@@ -2442,7 +2516,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2455,21 +2529,20 @@
         }
       ],
       "title": "Uncorrectable remapped rows",
-      "type": "stat",
-      "description": "Uncorrectable remapped rows. Main query: sum(DCGM_FI_DEV_UNCORRECTABLE_REMAPPED_ROWS{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Estimated FLOPs/s. Main query: sum(rate(vllm:estimated_flops_per_gpu_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2484,14 +2557,13 @@
             ]
           },
           "unit": "flops"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 46
+        "y": 54
       },
       "id": 30,
       "options": {
@@ -2511,7 +2583,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2524,21 +2596,20 @@
         }
       ],
       "title": "Estimated FLOPs/s",
-      "type": "stat",
-      "description": "Estimated FLOPs/s. Main query: sum(rate(vllm:estimated_flops_per_gpu_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Est. GPU BW B/s. Main query: sum(rate(vllm:estimated_read_bytes_per_gpu_total{engine=~\"$engine\"}[5m])) + sum(rate(vllm:estimated_write_bytes_per_gpu_total{engine=~\"$engine\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2553,14 +2624,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 46
+        "y": 54
       },
       "id": 31,
       "options": {
@@ -2580,7 +2650,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2593,8 +2663,7 @@
         }
       ],
       "title": "Est. GPU BW B/s",
-      "type": "stat",
-      "description": "Est. GPU BW B/s. Main query: sum(rate(vllm:estimated_read_bytes_per_gpu_total{engine=~\"$engine\"}[5m])) + sum(rate(vllm:estimated_write_bytes_per_gpu_total{engine=~\"$engine\"}[5m]))"
+      "type": "stat"
     },
     {
       "collapsed": false,
@@ -2602,10 +2671,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 58
       },
-      "id": 32,
-      "panels": [],
+      "id": 93,
       "title": "Host and process",
       "type": "row"
     },
@@ -2614,6 +2682,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Host CPU busy %. Main query: 100 * (1 - avg(rate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2654,7 +2723,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2669,14 +2737,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 51
+        "y": 59
       },
       "id": 33,
       "options": {
@@ -2692,7 +2759,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2705,14 +2772,14 @@
         }
       ],
       "title": "Host CPU busy %",
-      "type": "timeseries",
-      "description": "Host CPU busy %. Main query: 100 * (1 - avg(rate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[5m])))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Host load. Main query: node_load1{host=~\"$host\"}; node_load5{host=~\"$host\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2753,7 +2820,6 @@
             }
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2768,14 +2834,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 51
+        "y": 59
       },
       "id": 34,
       "options": {
@@ -2791,7 +2856,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2822,14 +2887,14 @@
         }
       ],
       "title": "Host load",
-      "type": "timeseries",
-      "description": "Host load. Main query: node_load1{host=~\"$host\"}; node_load5{host=~\"$host\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Host RAM usage %. Main query: 100 * (1 - node_memory_MemAvailable_bytes{host=~\"$host\"} / node_memory_MemTotal_bytes{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2870,7 +2935,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2885,14 +2949,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 51
+        "y": 59
       },
       "id": 35,
       "options": {
@@ -2908,7 +2971,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -2921,14 +2984,14 @@
         }
       ],
       "title": "Host RAM usage %",
-      "type": "timeseries",
-      "description": "Host RAM usage %. Main query: 100 * (1 - node_memory_MemAvailable_bytes{host=~\"$host\"} / node_memory_MemTotal_bytes{host=~\"$host\"})"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Host swap usage %. Main query: 100 * (1 - node_memory_SwapFree_bytes{host=~\"$host\"} / clamp_min(node_memory_SwapTotal_bytes{host=~\"$host\"}, 1))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2969,7 +3032,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2984,14 +3046,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 51
+        "y": 59
       },
       "id": 36,
       "options": {
@@ -3007,7 +3068,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3020,8 +3081,7 @@
         }
       ],
       "title": "Host swap usage %",
-      "type": "timeseries",
-      "description": "Host swap usage %. Main query: 100 * (1 - node_memory_SwapFree_bytes{host=~\"$host\"} / clamp_min(node_memory_SwapTotal_bytes{host=~\"$host\"}, 1))"
+      "type": "timeseries"
     },
     {
       "datasource": {
@@ -3069,7 +3129,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3084,14 +3143,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 59
+        "y": 67
       },
       "id": 37,
       "options": {
@@ -3107,7 +3165,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3127,6 +3185,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "vLLM process memory. Main query: process_resident_memory_bytes{engine=~\"$engine\"}; process_virtual_memory_bytes{engine=~\"$engine\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3167,7 +3226,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3182,14 +3240,13 @@
             ]
           },
           "unit": "bytes"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 59
+        "y": 67
       },
       "id": 38,
       "options": {
@@ -3205,7 +3262,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3227,14 +3284,14 @@
         }
       ],
       "title": "vLLM process memory",
-      "type": "timeseries",
-      "description": "vLLM process memory. Main query: process_resident_memory_bytes{engine=~\"$engine\"}; process_virtual_memory_bytes{engine=~\"$engine\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "vLLM process file descriptors. Main query: process_open_fds{engine=~\"$engine\"}; process_max_fds{engine=~\"$engine\"}",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3275,7 +3332,6 @@
             }
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3290,14 +3346,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 59
+        "y": 67
       },
       "id": 39,
       "options": {
@@ -3313,7 +3368,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3335,14 +3390,14 @@
         }
       ],
       "title": "vLLM process file descriptors",
-      "type": "timeseries",
-      "description": "vLLM process file descriptors. Main query: process_open_fds{engine=~\"$engine\"}; process_max_fds{engine=~\"$engine\"}"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Filesystem usage % by mountpoint. Main query: 100 * (1 - node_filesystem_avail_bytes{host=~\"$host\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs\",mountpoint!~\"/run.*|/var/lib/docker/.+\"} / node_filesystem_size_bytes{host=~\"$host\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs\",mountpoint!~\"/run.*|/var/lib/docker/.+\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3383,7 +3438,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3398,14 +3452,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 59
+        "y": 67
       },
       "id": 40,
       "options": {
@@ -3421,7 +3474,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3434,14 +3487,14 @@
         }
       ],
       "title": "Filesystem usage % by mountpoint",
-      "type": "timeseries",
-      "description": "Filesystem usage % by mountpoint. Main query: 100 * (1 - node_filesystem_avail_bytes{host=~\"$host\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs\",mountpoint!~\"/run.*|/var/lib/docker/.+\"} / node_filesystem_size_bytes{host=~\"$host\",fstype!~\"tmpfs|overlay|squashfs|ramfs|nsfs\",mountpoint!~\"/run.*|/var/lib/docker/.+\"})"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Disk throughput. Main query: sum(rate(node_disk_read_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m])); sum(rate(node_disk_written_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3482,7 +3535,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3497,14 +3549,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 67
+        "y": 75
       },
       "id": 41,
       "options": {
@@ -3520,7 +3571,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3542,14 +3593,14 @@
         }
       ],
       "title": "Disk throughput",
-      "type": "timeseries",
-      "description": "Disk throughput. Main query: sum(rate(node_disk_read_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m])); sum(rate(node_disk_written_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Pressure stall indicators. Main query: sum(rate(node_pressure_cpu_waiting_seconds_total{host=~\"$host\"}[5m])); sum(rate(node_pressure_io_waiting_seconds_total{host=~\"$host\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3590,7 +3641,6 @@
             }
           },
           "decimals": 4,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3605,14 +3655,13 @@
             ]
           },
           "unit": "ops"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 7,
         "x": 8,
-        "y": 67
+        "y": 75
       },
       "id": 42,
       "options": {
@@ -3628,7 +3677,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3659,14 +3708,14 @@
         }
       ],
       "title": "Pressure stall indicators",
-      "type": "timeseries",
-      "description": "Pressure stall indicators. Main query: sum(rate(node_pressure_cpu_waiting_seconds_total{host=~\"$host\"}[5m])); sum(rate(node_pressure_io_waiting_seconds_total{host=~\"$host\"}[5m]))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "TCP backlog / retransmit signals. Main query: node_netstat_Tcp_CurrEstab{host=~\"$host\"}; sum(rate(node_netstat_TcpExt_ListenDrops{host=~\"$host\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3707,7 +3756,6 @@
             }
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3722,14 +3770,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 9,
         "x": 15,
-        "y": 67
+        "y": 75
       },
       "id": 43,
       "options": {
@@ -3745,7 +3792,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3785,14 +3832,14 @@
         }
       ],
       "title": "TCP backlog / retransmit signals",
-      "type": "timeseries",
-      "description": "TCP backlog / retransmit signals. Main query: node_netstat_Tcp_CurrEstab{host=~\"$host\"}; sum(rate(node_netstat_TcpExt_ListenDrops{host=~\"$host\"}[5m]))"
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Per vCPU load. Main query: 100 * (1 - irate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[10s]))",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3832,7 +3879,6 @@
               "mode": "off"
             }
           },
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -3849,14 +3895,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 75
+        "y": 83
       },
       "id": 87,
       "options": {
@@ -3872,7 +3917,7 @@
           "sort": "none"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -3887,8 +3932,7 @@
         }
       ],
       "title": "Per vCPU load",
-      "type": "timeseries",
-      "description": "Per vCPU load. Main query: 100 * (1 - irate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[10s]))"
+      "type": "timeseries"
     },
     {
       "collapsed": true,
@@ -3896,15 +3940,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 84
+        "y": 92
       },
-      "id": 44,
+      "id": 94,
       "panels": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "description": "Host network throughput. Main query: sum(rate(node_network_receive_bytes_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m])); sum(rate(node_network_transmit_bytes_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m]))",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3945,7 +3990,6 @@
                 }
               },
               "decimals": 1,
-              "mappings": [],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -3960,14 +4004,13 @@
                 ]
               },
               "unit": "Bps"
-            },
-            "overrides": []
+            }
           },
           "gridPos": {
             "h": 8,
             "w": 14,
             "x": 0,
-            "y": 78
+            "y": 93
           },
           "id": 45,
           "options": {
@@ -4005,14 +4048,14 @@
             }
           ],
           "title": "Host network throughput",
-          "type": "timeseries",
-          "description": "Host network throughput. Main query: sum(rate(node_network_receive_bytes_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m])); sum(rate(node_network_transmit_bytes_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m]))"
+          "type": "timeseries"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "description": "Host network drops/errors. Main query: sum(rate(node_network_receive_drop_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m])); sum(rate(node_network_transmit_drop_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m]))",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4053,7 +4096,6 @@
                 }
               },
               "decimals": 3,
-              "mappings": [],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -4068,14 +4110,13 @@
                 ]
               },
               "unit": "ops"
-            },
-            "overrides": []
+            }
           },
           "gridPos": {
             "h": 8,
             "w": 10,
             "x": 14,
-            "y": 78
+            "y": 93
           },
           "id": 46,
           "options": {
@@ -4131,14 +4172,14 @@
             }
           ],
           "title": "Host network drops/errors",
-          "type": "timeseries",
-          "description": "Host network drops/errors. Main query: sum(rate(node_network_receive_drop_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m])); sum(rate(node_network_transmit_drop_total{host=~\"$host\",device!~\"lo|docker.*|veth.*|br-.*|virbr.*|tun.*|tap.*\"}[5m]))"
+          "type": "timeseries"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "description": "HTTP payload throughput. Main query: sum(rate(http_request_size_bytes_sum{engine=~\"$engine\"}[5m])); sum(rate(http_response_size_bytes_sum{engine=~\"$engine\"}[5m]))",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4179,7 +4220,6 @@
                 }
               },
               "decimals": 1,
-              "mappings": [],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -4194,14 +4234,13 @@
                 ]
               },
               "unit": "Bps"
-            },
-            "overrides": []
+            }
           },
           "gridPos": {
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 86
+            "y": 101
           },
           "id": 48,
           "options": {
@@ -4239,14 +4278,14 @@
             }
           ],
           "title": "HTTP payload throughput",
-          "type": "timeseries",
-          "description": "HTTP payload throughput. Main query: sum(rate(http_request_size_bytes_sum{engine=~\"$engine\"}[5m])); sum(rate(http_response_size_bytes_sum{engine=~\"$engine\"}[5m]))"
+          "type": "timeseries"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "description": "HTTP server latency p50/p95/p99. Main query: histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{engine=~\"$engine\"}[5m])))",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4287,7 +4326,6 @@
                 }
               },
               "decimals": 3,
-              "mappings": [],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -4302,14 +4340,13 @@
                 ]
               },
               "unit": "s"
-            },
-            "overrides": []
+            }
           },
           "gridPos": {
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 86
+            "y": 101
           },
           "id": 49,
           "options": {
@@ -4356,8 +4393,7 @@
             }
           ],
           "title": "HTTP server latency p50/p95/p99",
-          "type": "timeseries",
-          "description": "HTTP server latency p50/p95/p99. Main query: histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{engine=~\"$engine\"}[5m]))); histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{engine=~\"$engine\"}[5m])))"
+          "type": "timeseries"
         }
       ],
       "title": "Network and HTTP",
@@ -4369,10 +4405,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 85
+        "y": 93
       },
-      "id": 50,
-      "panels": [],
+      "id": 95,
       "title": "Health",
       "type": "row"
     },
@@ -4381,13 +4416,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "vLLM target up. Main query: max(up{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4402,14 +4437,13 @@
             ]
           },
           "unit": "none"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 86
+        "y": 94
       },
       "id": 51,
       "options": {
@@ -4429,7 +4463,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4442,21 +4476,20 @@
         }
       ],
       "title": "vLLM target up",
-      "type": "stat",
-      "description": "vLLM target up. Main query: max(up{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Node exporter up. Main query: max(up{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4471,14 +4504,13 @@
             ]
           },
           "unit": "none"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 3,
-        "y": 86
+        "y": 94
       },
       "id": 52,
       "options": {
@@ -4498,7 +4530,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4511,21 +4543,20 @@
         }
       ],
       "title": "Node exporter up",
-      "type": "stat",
-      "description": "Node exporter up. Main query: max(up{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "DCGM exporter up. Main query: max(up{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4540,14 +4571,13 @@
             ]
           },
           "unit": "none"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 6,
-        "y": 86
+        "y": 94
       },
       "id": 53,
       "options": {
@@ -4567,7 +4597,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4580,21 +4610,20 @@
         }
       ],
       "title": "DCGM exporter up",
-      "type": "stat",
-      "description": "DCGM exporter up. Main query: max(up{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "vLLM engine sleep state. Main query: max(vllm:engine_sleep_state{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4609,14 +4638,13 @@
             ]
           },
           "unit": "none"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 86
+        "y": 94
       },
       "id": 54,
       "options": {
@@ -4636,7 +4664,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4649,21 +4677,20 @@
         }
       ],
       "title": "vLLM engine sleep state",
-      "type": "stat",
-      "description": "vLLM engine sleep state. Main query: max(vllm:engine_sleep_state{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Scrape duration (vLLM). Main query: max(scrape_duration_seconds{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4682,14 +4709,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 86
+        "y": 94
       },
       "id": 55,
       "options": {
@@ -4709,7 +4735,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4722,21 +4748,20 @@
         }
       ],
       "title": "Scrape duration (vLLM)",
-      "type": "stat",
-      "description": "Scrape duration (vLLM). Main query: max(scrape_duration_seconds{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Scraped samples (vLLM). Main query: max(scrape_samples_scraped{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4755,14 +4780,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 86
+        "y": 94
       },
       "id": 56,
       "options": {
@@ -4782,7 +4806,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4795,21 +4819,20 @@
         }
       ],
       "title": "Scraped samples (vLLM)",
-      "type": "stat",
-      "description": "Scraped samples (vLLM). Main query: max(scrape_samples_scraped{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Prom handler in-flight. Main query: max(promhttp_metric_handler_requests_in_flight{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4828,14 +4851,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 86
+        "y": 94
       },
       "id": 57,
       "options": {
@@ -4855,7 +4877,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4868,21 +4890,20 @@
         }
       ],
       "title": "Prom handler in-flight",
-      "type": "stat",
-      "description": "Prom handler in-flight. Main query: max(promhttp_metric_handler_requests_in_flight{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Go goroutines. Main query: max(go_goroutines{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4901,14 +4922,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 86
+        "y": 94
       },
       "id": 58,
       "options": {
@@ -4928,7 +4948,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -4941,8 +4961,7 @@
         }
       ],
       "title": "Go goroutines",
-      "type": "stat",
-      "description": "Go goroutines. Main query: max(go_goroutines{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "collapsed": false,
@@ -4950,10 +4969,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 90
+        "y": 98
       },
-      "id": 59,
-      "panels": [],
+      "id": 96,
       "title": "Current / peak summary",
       "type": "row"
     },
@@ -4962,13 +4980,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Sockets current. Main query: sum(node_sockstat_sockets_used{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4983,14 +5001,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 91
+        "y": 99
       },
       "id": 60,
       "options": {
@@ -5010,7 +5027,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5023,8 +5040,7 @@
         }
       ],
       "title": "Sockets current",
-      "type": "stat",
-      "description": "Sockets current. Main query: sum(node_sockstat_sockets_used{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5038,7 +5054,6 @@
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5053,14 +5068,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 91
+        "y": 99
       },
       "id": 61,
       "options": {
@@ -5080,7 +5094,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5100,13 +5114,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Open FDs current. Main query: sum(process_open_fds{engine=~\"$engine\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5121,14 +5135,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 91
+        "y": 99
       },
       "id": 62,
       "options": {
@@ -5148,7 +5161,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5161,8 +5174,7 @@
         }
       ],
       "title": "Open FDs current",
-      "type": "stat",
-      "description": "Open FDs current. Main query: sum(process_open_fds{engine=~\"$engine\"})"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5176,7 +5188,6 @@
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5191,14 +5202,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 91
+        "y": 99
       },
       "id": 63,
       "options": {
@@ -5218,7 +5228,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5238,13 +5248,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "TTFT p95 current. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5259,14 +5269,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 91
+        "y": 99
       },
       "id": 64,
       "options": {
@@ -5286,7 +5295,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5299,8 +5308,7 @@
         }
       ],
       "title": "TTFT p95 current",
-      "type": "stat",
-      "description": "TTFT p95 current. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5314,7 +5322,6 @@
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5329,14 +5336,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 91
+        "y": 99
       },
       "id": 65,
       "options": {
@@ -5356,7 +5362,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5376,13 +5382,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "E2E p95 current. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:e2e_request_latency_seconds_bucket{engine=~\"$engine\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5397,14 +5403,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 95
+        "y": 103
       },
       "id": 66,
       "options": {
@@ -5424,7 +5429,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5437,8 +5442,7 @@
         }
       ],
       "title": "E2E p95 current",
-      "type": "stat",
-      "description": "E2E p95 current. Main query: histogram_quantile(0.95, sum by (le) (rate(vllm:e2e_request_latency_seconds_bucket{engine=~\"$engine\"}[5m])))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5452,7 +5456,6 @@
             "mode": "thresholds"
           },
           "decimals": 2,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -5467,14 +5470,13 @@
             ]
           },
           "unit": "s"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 95
+        "y": 103
       },
       "id": 67,
       "options": {
@@ -5494,7 +5496,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5514,13 +5516,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "CPU busy current. Main query: 100 * (1 - avg(rate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[5m])))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5537,14 +5539,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 95
+        "y": 103
       },
       "id": 68,
       "options": {
@@ -5564,7 +5565,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5577,8 +5578,7 @@
         }
       ],
       "title": "CPU busy current",
-      "type": "stat",
-      "description": "CPU busy current. Main query: 100 * (1 - avg(rate(node_cpu_seconds_total{host=~\"$host\",mode=\"idle\"}[5m])))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5592,7 +5592,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5609,14 +5608,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 95
+        "y": 103
       },
       "id": 69,
       "options": {
@@ -5636,7 +5634,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5656,13 +5654,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "RAM used current. Main query: 100 * (1 - sum(node_memory_MemAvailable_bytes{host=~\"$host\"}) / clamp_min(sum(node_memory_MemTotal_bytes{host=~\"$host\"}), 1))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5679,14 +5677,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 95
+        "y": 103
       },
       "id": 70,
       "options": {
@@ -5706,7 +5703,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5719,8 +5716,7 @@
         }
       ],
       "title": "RAM used current",
-      "type": "stat",
-      "description": "RAM used current. Main query: 100 * (1 - sum(node_memory_MemAvailable_bytes{host=~\"$host\"}) / clamp_min(sum(node_memory_MemTotal_bytes{host=~\"$host\"}), 1))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5734,7 +5730,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5751,14 +5746,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 95
+        "y": 103
       },
       "id": 71,
       "options": {
@@ -5778,7 +5772,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5798,13 +5792,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU util current. Main query: avg(DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5821,14 +5815,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 99
+        "y": 107
       },
       "id": 72,
       "options": {
@@ -5848,7 +5841,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5861,8 +5854,7 @@
         }
       ],
       "title": "GPU util current",
-      "type": "stat",
-      "description": "GPU util current. Main query: avg(DCGM_FI_DEV_GPU_UTIL{host=~\"$host\"})"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -5876,7 +5868,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5893,14 +5884,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 99
+        "y": 107
       },
       "id": 73,
       "options": {
@@ -5920,7 +5910,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -5940,13 +5930,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "GPU mem current. Main query: 100 * sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"}) / clamp_min(sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"} + DCGM_FI_DEV_FB_FREE{host=~\"$host\"}), 1e-9)",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -5963,14 +5953,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 99
+        "y": 107
       },
       "id": 74,
       "options": {
@@ -5990,7 +5979,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6003,8 +5992,7 @@
         }
       ],
       "title": "GPU mem current",
-      "type": "stat",
-      "description": "GPU mem current. Main query: 100 * sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"}) / clamp_min(sum(DCGM_FI_DEV_FB_USED{host=~\"$host\"} + DCGM_FI_DEV_FB_FREE{host=~\"$host\"}), 1e-9)"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -6018,7 +6006,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -6035,14 +6022,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 99
+        "y": 107
       },
       "id": 75,
       "options": {
@@ -6062,7 +6048,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6082,13 +6068,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Disk read current. Main query: sum(rate(node_disk_read_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6103,14 +6089,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 99
+        "y": 107
       },
       "id": 76,
       "options": {
@@ -6130,7 +6115,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6143,8 +6128,7 @@
         }
       ],
       "title": "Disk read current",
-      "type": "stat",
-      "description": "Disk read current. Main query: sum(rate(node_disk_read_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -6158,7 +6142,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6173,14 +6156,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 99
+        "y": 107
       },
       "id": 77,
       "options": {
@@ -6200,7 +6182,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6220,13 +6202,13 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Disk write current. Main query: sum(rate(node_disk_written_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6241,14 +6223,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 103
+        "y": 111
       },
       "id": 78,
       "options": {
@@ -6268,7 +6249,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6281,8 +6262,7 @@
         }
       ],
       "title": "Disk write current",
-      "type": "stat",
-      "description": "Disk write current. Main query: sum(rate(node_disk_written_bytes_total{host=~\"$host\",device!~\"loop.*|ram.*\"}[5m]))"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -6296,7 +6276,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6311,14 +6290,13 @@
             ]
           },
           "unit": "Bps"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 103
+        "y": 111
       },
       "id": 79,
       "options": {
@@ -6338,7 +6316,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6359,10 +6337,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 107
+        "y": 115
       },
-      "id": 80,
-      "panels": [],
+      "id": 97,
       "title": "Storage / SSD summary",
       "type": "row"
     },
@@ -6378,7 +6355,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6393,14 +6369,13 @@
             ]
           },
           "unit": "bytes"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 108
+        "y": 116
       },
       "id": 81,
       "options": {
@@ -6420,7 +6395,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6447,7 +6422,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6462,14 +6436,13 @@
             ]
           },
           "unit": "bytes"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 108
+        "y": 116
       },
       "id": 82,
       "options": {
@@ -6489,7 +6462,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6516,7 +6489,6 @@
             "mode": "thresholds"
           },
           "decimals": 1,
-          "mappings": [],
           "max": 100,
           "min": 0,
           "thresholds": {
@@ -6533,14 +6505,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 108
+        "y": 116
       },
       "id": 83,
       "options": {
@@ -6560,7 +6531,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6587,7 +6558,6 @@
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6602,14 +6572,13 @@
             ]
           },
           "unit": "short"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 108
+        "y": 116
       },
       "id": 84,
       "options": {
@@ -6629,7 +6598,7 @@
         "textMode": "auto",
         "wideLayout": true
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6690,7 +6659,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6705,14 +6673,13 @@
             ]
           },
           "unit": "bytes"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 112
+        "y": 120
       },
       "id": 85,
       "options": {
@@ -6728,7 +6695,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6789,7 +6756,6 @@
             }
           },
           "decimals": 1,
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -6804,14 +6770,13 @@
             ]
           },
           "unit": "percent"
-        },
-        "overrides": []
+        }
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 112
+        "y": 120
       },
       "id": 86,
       "options": {
@@ -6827,7 +6792,7 @@
           "sort": "desc"
         }
       },
-      "pluginVersion": "12.3.2",
+      "pluginVersion": "13.2.4",
       "targets": [
         {
           "datasource": {
@@ -6870,6 +6835,7 @@
       },
       {
         "allValue": ".*",
+        "allowCustomValue": true,
         "current": {},
         "datasource": {
           "type": "prometheus",
@@ -6888,10 +6854,15 @@
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
         "sort": 1,
         "type": "query"
       },
       {
+        "allValue": ".*",
+        "allowCustomValue": true,
         "current": {},
         "datasource": {
           "type": "prometheus",
@@ -6910,9 +6881,11 @@
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
         "sort": 1,
-        "type": "query",
-        "allValue": ".*"
+        "type": "query"
       }
     ]
   },
@@ -6920,9 +6893,23 @@
     "from": "now-6h",
     "to": "now"
   },
-  "timepicker": {},
-  "timezone": "",
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
   "title": "Backend / vLLM Prometheus Overview",
   "uid": "llm-backend-vllm-prometheus-overview",
-  "version": 1
+  "version": 1,
+  "liveNow": false
 }
