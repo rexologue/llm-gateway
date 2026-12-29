@@ -753,10 +753,11 @@ class ProxyExchange:
         tokens = self._token_counts(outcome)
 
         data: dict[str, Any] = {
-            "service": settings.monitor_service_name,
+            # Both name the engine (ENGINE_ID) that answered: one gateway runs
+            # in front of one engine process. ``gpu_node`` is kept for readers
+            # that already filter by it.
+            "service": settings.engine_id,
             "event": MONITOR_EVENT_INFERENCE_FINISHED,
-            # One gateway runs in front of one engine process, so the engine id
-            # is what names the GPU host that answered this request.
             "gpu_node": settings.engine_id,
             "conv_id": self.session_id,
             "request_id": self.request_id,

@@ -46,7 +46,7 @@ docs/                  справочник по развёртыванию, м�
 сессии уходят на разные машины. Общий Valkey делает так, что все шлюзы
 дописывают один и тот же транскрипт, и диалог остаётся целым; общие Loki и
 Tempo собирают события и трассы всех движков в одном месте, разделяя их меткой
-`engine` (`GATEWAY_ENGINE_ID`).
+`engine` (`ENGINE_ID`).
 
 Стек шлюза при этом от стека наблюдаемости не зависит: шлюз стартует и
 проксирует, даже когда центральная машина недоступна. Доставка в Loki и Tempo —
@@ -79,8 +79,8 @@ cp deploy/llm/serve_sglang.example.sh deploy/llm/serve_sglang.sh
 # отредактируйте deploy/llm/.env и скрипт запуска выбранного бэкенда
 
 cp deploy/gateway/.env.example deploy/gateway/.env
-# отредактируйте deploy/gateway/.env: обязательно GATEWAY_ENGINE_ID,
-# GATEWAY_HOST_ID (= LLM_HOST_ID) и адреса центральной машины; пароль Valkey —
+# отредактируйте deploy/gateway/.env: обязательно ENGINE_ID (движок)
+# и адреса центральной машины; пароль Valkey —
 # в GATEWAY_VALKEY_URL
 ```
 
@@ -234,13 +234,12 @@ vLLM проверяет `--api-key` только для `/v1`, `/v2`, `/inferenc
 | `GATEWAY_DISABLED_REASONING_EFFORT` | Имя `reasoning_effort`, которое у модели значит «без рассуждений» (Qwen4: `off`). Пустая строка — `reasoning_effort` не отправлять | `off` |
 | `GATEWAY_ENABLE_SAMPLING_FALLBACK_OVERRIDE` | Заменять некорректные параметры сэмплирования в чат-запросах безопасными резервными значениями | `false` |
 | `GATEWAY_TOOLS_MAX_FREQUENCY_PENALTY` | Потолок `frequency_penalty` для чат-запросов с непустым `tools`; выше — снижается до потолка. Высокий штраф мешает модели закрыть последний строковый аргумент вызова, и вызов обрывается на лимите токенов. Рекомендуемое значение `0.3` | не задано (выключено) |
-| `GATEWAY_ENGINE_ID` | **Обязательная.** Имя движка: метка `engine` в Loki и `service.instance.id` в трассах. Без неё шлюз не стартует | не задано |
+| `ENGINE_ID` | **Обязательная.** Имя движка: метка `engine` в метриках и Loki, `service.instance.id` в трассах, `service` и `gpu_node` в Monitor. Без неё шлюз не стартует | не задано |
 | `GATEWAY_LOKI_APP_NAME` | Метка `app` в Loki; одинакова на всех шлюзах, разделяет их `engine` | `llm-gateway` |
 | `GATEWAY_LOKI_ENABLED` | Включить доставку событий в Loki | `true` |
 | `GATEWAY_LOKI_PUSH_URL` | URL Loki Push API | `http://llm-gateway-loki:3100/loki/api/v1/push` |
 | `GATEWAY_MONITOR_ENABLED` | Отправлять сессионные метрики инференса в Монитор | `false` |
 | `GATEWAY_MONITOR_API_URL` | Базовый адрес Монитора; путь `/api/v1/conv` задан его контрактом. Обязателен при включённом Мониторе | не задано |
-| `GATEWAY_MONITOR_SERVICE_NAME` | Поле `service` в записи; одинаково на всех шлюзах, разделяет их `gpu_node` | `llm-gateway` |
 | `GATEWAY_MONITOR_TIMEOUT_SEC` | Таймаут одного POST в Монитор | `1.0` |
 | `GATEWAY_MONITOR_QUEUE_MAX_SIZE` | Размер очереди записей; при переполнении записи отбрасываются | `10000` |
 | `GATEWAY_MONITOR_CONCURRENCY` | Число фоновых воркеров доставки | `4` |
@@ -428,5 +427,5 @@ docker compose up -d --build    # http://127.0.0.1:9099
 
 Tempo и OTEL Collector живут в `deploy/observability`. Трассы всех шлюзов
 попадают в один Tempo и разделяются ресурсным атрибутом `service.instance.id`,
-который шлюз берёт из `GATEWAY_ENGINE_ID`. Атрибуты спанов, семантика ошибок и
+который шлюз берёт из `ENGINE_ID`. Атрибуты спанов, семантика ошибок и
 советы по поиску — в [Трассах](docs/TRACES.md).

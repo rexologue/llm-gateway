@@ -76,18 +76,19 @@ def _require_monitor_base_url(enabled: bool) -> str:
 def _require_engine_id() -> str:
     """Return the engine identity of this gateway, refusing to guess one.
 
-    The value names this engine in every Loki stream and every trace resource,
+    The value names this engine in every Loki stream, every trace resource and
+    every Monitor record (and, through the gateway's vmagent, in its metrics),
     so a deployment that forgets it does not fail loudly - it quietly merges the
-    telemetry of every machine into one anonymous heap, and the mistake surfaces
+    telemetry of every engine into one anonymous heap, and the mistake surfaces
     months later as a dashboard that cannot be split. Stopping at startup is the
     cheaper failure.
     """
 
-    engine_id = os.getenv("GATEWAY_ENGINE_ID", "").strip()
+    engine_id = os.getenv("ENGINE_ID", "").strip()
 
     if not engine_id:
         raise ValueError(
-            "GATEWAY_ENGINE_ID must be set: it labels this engine in Loki and Tempo"
+            "ENGINE_ID must be set: it names this engine in Loki, Tempo and Monitor"
         )
 
     return engine_id
@@ -138,7 +139,6 @@ class Settings:
     # Monitor conversation metric delivery.
     monitor_enabled: bool
     monitor_base_url: str
-    monitor_service_name: str
     monitor_timeout_sec: float
     monitor_queue_max_size: int
     monitor_concurrency: int
@@ -247,10 +247,6 @@ class Settings:
             # Monitor conversation metric delivery.
             monitor_enabled=monitor_enabled,
             monitor_base_url=_require_monitor_base_url(monitor_enabled),
-            monitor_service_name=os.getenv(
-                "GATEWAY_MONITOR_SERVICE_NAME",
-                "llm-gateway",
-            ),
             monitor_timeout_sec=float(os.getenv("GATEWAY_MONITOR_TIMEOUT_SEC", "1.0")),
             monitor_queue_max_size=int(
                 os.getenv("GATEWAY_MONITOR_QUEUE_MAX_SIZE", "10000")

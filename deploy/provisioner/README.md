@@ -100,7 +100,7 @@ node.example.json             шаблон /etc/gpu-deployment/node.json
 - `LLM_VLLM_MODEL_PATH`, `LLM_VLLM_ADAPTER_MODEL_PATH` — внутри
   `/mnt/llm-gateway/models`;
 - `LLM_GPU_DEVICES` — GPU движка, те же, что `deviceIndexes` в `node.json`;
-- `GATEWAY_ENGINE_ID`, `GATEWAY_HOST_ID`, `LLM_HOST_ID`, адреса центральных
+- `ENGINE_ID` (движок) и `HOST_ID` (машина), адреса центральных
   Valkey, Loki, Tempo и VictoriaMetrics;
 - `SMOKE_MODEL` — модель, которую отдаёт движок.
 

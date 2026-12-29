@@ -201,7 +201,7 @@
           "uid": "${DS_LOKI}"
         },
         "definition": "label_values({app=~\"$app\"}, engine)",
-        "description": "Движок (GATEWAY_ENGINE_ID): один процесс шлюза перед одним процессом движка.",
+        "description": "Движок (ENGINE_ID в .env шлюза): один процесс шлюза перед одним процессом движка. То же значение выбирается в дашбордах шлюза, Loki и Tempo.",
         "includeAll": true,
         "label": "Движок",
         "multi": true,

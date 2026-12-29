@@ -246,7 +246,7 @@ def finished_outcome() -> ExchangeOutcome:
 def monitor_settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     """Return settings for a gateway wired to a Monitor that nothing answers."""
 
-    monkeypatch.setenv("GATEWAY_ENGINE_ID", "rtx6000a-8001")
+    monkeypatch.setenv("ENGINE_ID", "rtx6000a-8001")
     monkeypatch.setenv("GATEWAY_MONITOR_ENABLED", "true")
     monkeypatch.setenv("GATEWAY_MONITOR_API_URL", "http://monitor.invalid")
 
@@ -275,7 +275,7 @@ def test_record_names_the_engine_that_answered(monkeypatch: pytest.MonkeyPatch) 
     assert data["gpu_node"] == "rtx6000a-8001"
     assert data["conv_id"] == CONV_ID
     assert data["request_id"] == "req-8812"
-    assert data["service"] == "llm-gateway"
+    assert data["service"] == "rtx6000a-8001"
 
 
 def test_record_splits_time_to_first_token_from_generation(
@@ -381,7 +381,7 @@ def test_monitor_url_is_required_when_monitor_is_enabled(
 ) -> None:
     """An enabled sink with no address would report nothing, quietly."""
 
-    monkeypatch.setenv("GATEWAY_ENGINE_ID", "rtx6000a-8001")
+    monkeypatch.setenv("ENGINE_ID", "rtx6000a-8001")
     monkeypatch.setenv("GATEWAY_MONITOR_ENABLED", "true")
     monkeypatch.delenv("GATEWAY_MONITOR_API_URL", raising=False)
 
@@ -392,7 +392,7 @@ def test_monitor_url_is_required_when_monitor_is_enabled(
 def test_monitor_stays_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gateway must start and proxy without Monitor being configured."""
 
-    monkeypatch.setenv("GATEWAY_ENGINE_ID", "rtx6000a-8001")
+    monkeypatch.setenv("ENGINE_ID", "rtx6000a-8001")
     monkeypatch.delenv("GATEWAY_MONITOR_ENABLED", raising=False)
     monkeypatch.delenv("GATEWAY_MONITOR_API_URL", raising=False)
 

@@ -609,16 +609,30 @@
         }
       },
       {
-        "current": {
-          "text": ".*",
-          "value": ".*"
-        },
-        "description": "Движок (GATEWAY_ENGINE_ID): один процесс шлюза перед одним процессом движка. Регулярное выражение; .* — все движки.",
-        "label": "Движок",
         "name": "engine",
-        "options": [],
-        "query": ".*",
-        "type": "textbox"
+        "label": "Движок",
+        "type": "query",
+        "description": "Движок (ENGINE_ID в .env шлюза): один процесс шлюза перед одним процессом движка. То же значение выбирается в дашбордах шлюза, Loki и Tempo.",
+        "datasource": {
+          "type": "tempo",
+          "uid": "${DS_TEMPO}"
+        },
+        "query": {
+          "refId": "TempoDatasourceVariableQueryEditor-VariableQuery",
+          "type": 1,
+          "label": "resource.service.instance.id"
+        },
+        "definition": "resource.service.instance.id",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "options": []
       },
       {
         "name": "route",

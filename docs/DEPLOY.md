@@ -13,7 +13,7 @@
   МАШИНА С ДВИЖКОМ (xN)                      ЦЕНТРАЛЬНАЯ МАШИНА
  ┌──────────────────────────┐               ┌────────────────────────────┐
  │  deploy/gateway          │─── push ─────▶│  Loki                      │
- │  GATEWAY_ENGINE_ID=...   │─── push ─────▶│  OTEL Collector ──▶ Tempo  │
+ │  ENGINE_ID=...           │─── push ─────▶│  OTEL Collector ──▶ Tempo  │
  │         │                │─── чтение/────│                            │
  │         │                │    запись ───▶│  Valkey                    │
  │  gateway-vmagent         │─── push ─────▶│  VictoriaMetrics           │
@@ -111,7 +111,7 @@ docker load -i /some/dir/llm-gateway-<версия>.tar.gz
 Шлюз намеренно не входит в этот compose-стек. Метрики узла и GPU не ждут, пока
 их заберёт центр: `llm-vmagent` читает их локально (Node exporter — через
 host-сеть, DCGM exporter — по compose-сети, наружу его порт не публикуется) и
-сам отправляет в центр с меткой `host` из `LLM_HOST_ID`. Метрики самого движка
+сам отправляет в центр с меткой `host` из `HOST_ID`. Метрики самого движка
 сюда не входят: их собирает агент шлюза через `/metrics` шлюза — так у них
 оказывается та же метка `engine`, что и у метрик шлюза.
 
@@ -134,8 +134,8 @@ Compose-файлы от машины к машине не меняются: вс
   `ENABLE_LORA`/`LORA_MODULES` в `serve_vllm.sh`; пустое значение — адаптера
   нет, на его место монтируется `/dev/null`;
 - выберите теги образов (`LLM_SMOKE_TESTS_IMAGE` пишет `build_images.sh`);
-- задайте `LLM_HOST_ID` — имя машины, то же, что `GATEWAY_HOST_ID` у шлюзов на
-  ней, — и адрес центрального VictoriaMetrics в `LLM_METRICS_PUSH_URL`;
+- задайте `HOST_ID` — имя машины, например `rtx6000a`, — и адрес центрального
+  VictoriaMetrics в `LLM_METRICS_PUSH_URL`;
 - оставьте `LLM_HOST=127.0.0.1` и `LLM_HTTP_PORT=9900`, если не хотите
   публиковать API бэкенда иначе.
 
@@ -201,11 +201,10 @@ docker compose --env-file .env -f docker-compose.yaml up -d
 разные:
 
 - `engine` — один процесс шлюза перед одним процессом движка (job `gateway`,
-  job `engine`), из `GATEWAY_ENGINE_ID`;
-- `host` — физическая машина (у всех четырёх job, у `node` и `gpu` —
-  единственная): метрики узла и GPU принадлежат машине, а не одному из её
-  движков. Берётся из `GATEWAY_HOST_ID` и `LLM_HOST_ID`, которые на одной машине
-  должны совпадать.
+  job `engine`), из `ENGINE_ID` в `.env` шлюза;
+- `host` — физическая машина (job `node` и `gpu`): метрики узла и GPU
+  принадлежат машине, а не одному из её движков. Берётся из `HOST_ID` в `.env`
+  стека LLM, по одному на машину.
 
 VictoriaMetrics принимает запись на `/api/v1/write` и отвечает Grafana как
 обычный Prometheus-источник на том же порту.
@@ -275,18 +274,20 @@ Grafana не входит в compose-стек. Импортируйте JSON-ф�
 
 Запускается по одному экземпляру **на процесс движка**. По правилу «один
 процесс vLLM = один порт = одна модель» машина с двумя движками поднимает два
-шлюза с разными `GATEWAY_ENGINE_ID` и разными `GATEWAY_HTTP_PORT`.
+шлюза с разными `ENGINE_ID` и разными `GATEWAY_HTTP_PORT`.
 
-### GATEWAY_ENGINE_ID
+### ENGINE_ID
 
-Обязательная переменная. Она задаёт метку `engine` в каждом потоке Loki и
-атрибут ресурса `service.instance.id` в каждой трассе. Шлюз **не стартует**
+Обязательная переменная. Она задаёт метку `engine` в метриках и в каждом потоке
+Loki, атрибут ресурса `service.instance.id` в каждой трассе и поля `service` и
+`gpu_node` в записях Monitor. Шлюз **не стартует**
 без неё: пустое значение не сломало бы ничего заметно — оно тихо слило бы
 телеметрию всех машин в одну безымянную кучу, и ошибка всплыла бы месяцы спустя
 в дашборде, который невозможно разрезать.
 
-Значение именует процесс движка, а не машину: `rtx6000a-8001`,
-`rtx6000a-8002`, `rtx4090b-8001`.
+Значение именует процесс движка, а не машину, и должно быть уникальным среди
+всего, что пишет в один observability: `rtx6000a/llm1.1`, `rtx6000b/llm1.2`.
+Машина задаётся отдельно, `HOST_ID` в `.env` стека LLM.
 
 По умолчанию шлюз обращается к:
 
@@ -305,8 +306,7 @@ cp deploy/gateway/.env.example deploy/gateway/.env
 
 Затем отредактируйте `deploy/gateway/.env`:
 
-- задайте `GATEWAY_ENGINE_ID` и `GATEWAY_HOST_ID` (имя машины, то же, что
-  `LLM_HOST_ID`);
+- задайте `ENGINE_ID` (имя движка);
 - укажите адрес центральной машины (и пароль Valkey) в `GATEWAY_VALKEY_URL`,
   `GATEWAY_LOKI_PUSH_URL`, `GATEWAY_OTEL_EXPORTER_OTLP_ENDPOINT` и
   `GATEWAY_METRICS_PUSH_URL`;

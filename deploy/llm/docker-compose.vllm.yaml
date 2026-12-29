@@ -111,7 +111,7 @@ services:
       - "-httpListenAddr=:8429"
 
     environment:
-      HOST_ID: ${LLM_HOST_ID}
+      HOST_ID: ${HOST_ID}
       NODE_EXPORTER_PORT: ${LLM_NODE_EXPORTER_PORT}
 
     # node-exporter runs in the host network namespace; this reaches it there.

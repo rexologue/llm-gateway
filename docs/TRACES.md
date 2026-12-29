@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `GATEWAY_OTEL_ENABLED` | Включает экспорт трасс по OTLP и инструментацию FastAPI | `false` |
 | `GATEWAY_OTEL_SERVICE_NAME` | Ресурсный атрибут OpenTelemetry `service.name` | `llm-gateway` |
-| `GATEWAY_ENGINE_ID` | Ресурсный атрибут `service.instance.id`; обязательная переменная, без неё шлюз не стартует | не задано |
+| `ENGINE_ID` | Ресурсный атрибут `service.instance.id`; обязательная переменная, без неё шлюз не стартует | не задано |
 | `GATEWAY_OTEL_EXPORTER_OTLP_ENDPOINT` | Эндпоинт коллектора OTLP/gRPC | `http://otel-collector:4317` |
 | `GATEWAY_OTEL_SAMPLE_RATIO` | Доля сэмплирования трасс от `0.0` до `1.0` | `1.0` |
 | `GATEWAY_OTEL_FASTAPI_EXCLUDED_URLS` | Исключения инструментации FastAPI, через запятую | `/gateway/metrics,/metrics,/health,/$` |
@@ -33,7 +33,7 @@ GATEWAY_OTEL_EXPORTER_OTLP_ENDPOINT=http://10.0.0.100:4317
 ## Разделение по движкам
 
 Tempo принимает трассы по push, поэтому метка приезжает вместе с самими
-спанами: шлюз кладёт `GATEWAY_ENGINE_ID` в ресурсный атрибут
+спанами: шлюз кладёт `ENGINE_ID` в ресурсный атрибут
 `service.instance.id`. Никакой настройки на стороне Tempo или коллектора для
 этого не нужно.
 
@@ -44,7 +44,7 @@ N экземплярами, а не N разных сервисов, котор�
 Фильтр по одному движку в TraceQL:
 
 ```text
-{ resource.service.name = "llm-gateway" && resource.service.instance.id = "rtx6000a-8001" }
+{ resource.service.name = "llm-gateway" && resource.service.instance.id = "rtx6000a/llm1.1" }
 ```
 
 В дашборде `gateway-tempo-traces.json` это переменная `engine`.

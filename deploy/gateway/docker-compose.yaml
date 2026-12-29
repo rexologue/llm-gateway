@@ -66,8 +66,7 @@ services:
     # Only what the scrape config substitutes, not the whole .env: the gateway's
     # Valkey password has no business in this container.
     environment:
-      ENGINE_ID: ${GATEWAY_ENGINE_ID}
-      HOST_ID: ${GATEWAY_HOST_ID}
+      ENGINE_ID: ${ENGINE_ID}
 
     # The central VictoriaMetrics may run on this same machine;
     # GATEWAY_METRICS_PUSH_URL then names it through the host, as the gateway

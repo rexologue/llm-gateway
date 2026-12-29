@@ -126,16 +126,16 @@ def test_unavailable_is_a_redis_error() -> None:
 def test_engine_id_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
     """A gateway without an engine id must refuse to start."""
 
-    monkeypatch.delenv("GATEWAY_ENGINE_ID", raising=False)
+    monkeypatch.delenv("ENGINE_ID", raising=False)
 
-    with pytest.raises(ValueError, match="GATEWAY_ENGINE_ID"):
+    with pytest.raises(ValueError, match="ENGINE_ID"):
         Settings.from_env()
 
 
 def test_engine_id_reaches_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """The configured engine id is what labels this gateway everywhere."""
 
-    monkeypatch.setenv("GATEWAY_ENGINE_ID", "  rtx6000a-8001  ")
+    monkeypatch.setenv("ENGINE_ID", "  rtx6000a-8001  ")
 
     assert Settings.from_env().engine_id == "rtx6000a-8001"
 
@@ -148,7 +148,7 @@ def test_sessions_can_be_disabled(
 ) -> None:
     """Session persistence is optional: the observability stack may be absent."""
 
-    monkeypatch.setenv("GATEWAY_ENGINE_ID", "rtx6000a-8001")
+    monkeypatch.setenv("ENGINE_ID", "rtx6000a-8001")
     monkeypatch.setenv("GATEWAY_SESSIONS_ENABLED", value)
 
     assert Settings.from_env().sessions_enabled is expected
