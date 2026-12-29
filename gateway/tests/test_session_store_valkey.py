@@ -174,7 +174,29 @@ def test_session_list_and_missing_session(prefix: str) -> None:
 
     assert {entry["session_id"] for entry in listing} == {"one", "two"}
     assert all(entry["turn_cnt"] == 1 and entry["message_cnt"] == 2 for entry in listing)
+    assert all(entry["model"] == "test-model" for entry in listing)
     assert missing is None
+
+
+def test_session_list_reads_the_model_of_older_sessions_from_their_turns(prefix: str) -> None:
+    """A session whose metadata predates the model field still lists its model."""
+
+    store = make_store(prefix)
+
+    async def scenario() -> Any:
+        await store.record_exchange(exchange("old", [{"role": "user", "content": "u"}], "a"))
+        client = redis.Redis.from_url(VALKEY_URL)
+        await client.hdel(store.keys("old").meta, "model")
+        await client.aclose()
+        listing = await store.list_sessions()
+        session = await store.get_session("old")
+        await store.close()
+        return listing, session
+
+    listing, session = run(scenario())
+
+    assert [entry["model"] for entry in listing] == ["test-model"]
+    assert session["metadata"]["model"] == "test-model"
 
 
 def test_session_list_filters_by_period(prefix: str) -> None:

@@ -41,11 +41,17 @@ def assistant(text: str) -> dict[str, Any]:
     return {"role": "assistant", "content": text}
 
 
-def turn_of(content: str, *, finish: str = "stop", usage: dict[str, Any] | None = None) -> ChatTurn:
+def turn_of(
+    content: str,
+    *,
+    finish: str = "stop",
+    usage: dict[str, Any] | None = None,
+    model: str = "test-model",
+) -> ChatTurn:
     """Return a turn as a non-stream backend answer would produce it."""
 
     body: dict[str, Any] = {
-        "model": "test-model",
+        "model": model,
         "choices": [
             {"index": 0, "message": assistant(content), "finish_reason": finish}
         ],
@@ -108,6 +114,8 @@ def stored(*exchanges: SessionExchange) -> dict[str, Any]:
         turns.append(orjson.loads(orjson.dumps(blocks.entry)))
         meta.setdefault("created_at", item.started_at)
         meta["updated_at"] = item.finished_at
+        if blocks.entry.get("model"):
+            meta["model"] = blocks.entry["model"]
 
         for name, value in turn_totals(item).items():
             meta[name] = str(int(meta.get(name, "0")) + value)
@@ -372,6 +380,38 @@ def test_metadata_counts_and_totals() -> None:
         "prompt_tokens": 30,
         "completion_tokens": 8,
     }
+
+
+def test_metadata_names_the_latest_model() -> None:
+    """The metadata names the model of the latest turn."""
+
+    first = exchange([user("u1")], turn=turn_of("a1", model="base"))
+    second = exchange(
+        [user("u1"), assistant("a1"), user("u2")],
+        turn=turn_of("a2", model="base-step-775"),
+        request_id="req-2",
+        started_at="2026-09-10T09:05:00+00:00",
+        finished_at="2026-09-10T09:05:03+00:00",
+    )
+
+    assert stored(first, second)["metadata"]["model"] == "base-step-775"
+
+
+def test_metadata_model_falls_back_to_the_latest_turn() -> None:
+    """A session written before the metadata kept the model reads it from its turns."""
+
+    blocks = build_turn(exchange([user("u1")], turn=turn_of("a1", model="base-step-775")))
+    session = assemble_session(
+        "s-1",
+        meta={"created_at": "2026-09-10T09:00:00+00:00"},
+        messages={},
+        tools={},
+        turns=[orjson.loads(orjson.dumps(blocks.entry))],
+        ttl_sec=600,
+        now=NOW,
+    )
+
+    assert session["metadata"]["model"] == "base-step-775"
 
 
 def test_period_filter_keeps_sessions_that_overlap_it() -> None:

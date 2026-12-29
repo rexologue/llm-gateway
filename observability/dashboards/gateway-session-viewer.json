@@ -84,6 +84,11 @@
               "type": "string"
             },
             {
+              "selector": "model",
+              "text": "model",
+              "type": "string"
+            },
+            {
               "selector": "age_sec",
               "text": "age",
               "type": "number"
@@ -243,6 +248,11 @@
             {
               "selector": "updated_at",
               "text": "updated_at",
+              "type": "string"
+            },
+            {
+              "selector": "model",
+              "text": "model",
               "type": "string"
             },
             {

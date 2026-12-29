@@ -283,6 +283,7 @@ def assemble_session(
             "session_id": session_id,
             "created_at": created_at,
             "updated_at": updated_at,
+            "model": meta.get("model") or (ordered_turns[-1].get("model") if ordered_turns else None),
             "age_sec": _elapsed_seconds(created_at, now),
             "idle_sec": _elapsed_seconds(updated_at, now),
             "expires_in_sec": ttl_sec,
@@ -400,6 +401,11 @@ class SessionStore:
             pipe.rpush(keys.turns, orjson.dumps(blocks.entry))
             pipe.hsetnx(keys.meta, "created_at", exchange.started_at)
             pipe.hset(keys.meta, "updated_at", exchange.finished_at)
+
+            # The model of the latest turn, so the session list can show it
+            # without reading the turns.
+            if blocks.entry.get("model"):
+                pipe.hset(keys.meta, "model", blocks.entry["model"])
 
             for name, value in turn_totals(exchange).items():
                 pipe.hincrby(keys.meta, name, value)
@@ -535,7 +541,21 @@ class SessionStore:
                     pipe.ttl(keys.meta)
 
             counts = await self.store.execute(read_counts, transaction=False) if selected else []
+
+            # Sessions written before the model was kept in the metadata: read
+            # it from their latest turn instead. Only those few pay the read.
+            unnamed = [session_id for session_id, fields in selected if not fields.get("model")]
+
+            def read_last_turns(pipe: Any) -> None:
+                for session_id in unnamed:
+                    pipe.lindex(self.keys(session_id).turns, -1)
+
+            last_turns = await self.store.execute(read_last_turns, transaction=False) if unnamed else []
             set_span_attributes(span, valkey_result_span_attrs(count=len(selected)))
+
+        models = {session_id: fields.get("model") for session_id, fields in selected}
+        for session_id, raw in zip(unnamed, last_turns):
+            models[session_id] = _turn_model(raw)
 
         now = datetime.now(UTC)
         summaries = []
@@ -549,6 +569,7 @@ class SessionStore:
                     "session_id": session_id,
                     "created_at": created_at,
                     "updated_at": updated_at,
+                    "model": models.get(session_id),
                     "message_cnt": message_cnt,
                     "tools_cnt": tools_cnt,
                     "turn_cnt": turn_cnt,
@@ -625,6 +646,21 @@ def _ordered(blocks: dict[str, Any], order: list[Any]) -> dict[str, Any]:
         result.setdefault(digest, value)
 
     return result
+
+
+def _turn_model(raw: bytes | str | None) -> str | None:
+    """Return the model of one stored turn entry, or None when it has none."""
+
+    if raw is None:
+        return None
+
+    try:
+        model = orjson.loads(raw).get("model")
+
+    except (orjson.JSONDecodeError, AttributeError):
+        return None
+
+    return model if isinstance(model, str) and model else None
 
 
 def _decode_fields(raw: dict[Any, Any]) -> dict[str, str]:
