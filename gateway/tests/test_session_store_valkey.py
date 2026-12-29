@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Coroutine, TypeVar
 
 import orjson
@@ -240,6 +240,106 @@ def test_session_list_filters_by_period(prefix: str) -> None:
     assert found["after_noon"] == {"evening"}
     assert found["before_noon"] == {"morning"}
     assert found["night"] == set()
+
+
+def recent(minutes_ago: float) -> str:
+    """Return an ISO timestamp ``minutes_ago`` before now."""
+
+    return (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat()
+
+
+def test_sessions_are_indexed_by_their_latest_activity(prefix: str) -> None:
+    """Each write moves its session forward in the index, never back."""
+
+    store = make_store(prefix)
+
+    async def scenario() -> list[tuple[bytes, float]]:
+        user = [{"role": "user", "content": "u"}]
+        await store.record_exchange(exchange("s", user, "a", started_at=recent(5), finished_at=recent(4)))
+        await store.record_exchange(exchange("s", user, "a", started_at=recent(2), finished_at=recent(1)))
+        # A late write of an older turn must not move the session back.
+        await store.record_exchange(exchange("s", user, "a", started_at=recent(9), finished_at=recent(8)))
+        client = redis.Redis.from_url(VALKEY_URL)
+        entries = await client.zrange(store.index_key, 0, -1, withscores=True)
+        await client.aclose()
+        await store.close()
+        return entries
+
+    entries = run(scenario())
+
+    assert [member for member, _score in entries] == [b"s"]
+    assert abs(entries[0][1] - (datetime.now(UTC) - timedelta(minutes=1)).timestamp()) < 30
+
+
+def test_session_list_reads_the_index_for_a_period(prefix: str) -> None:
+    """With an index, a period listing only reads the sessions the index yields."""
+
+    store = make_store(prefix)
+
+    async def scenario() -> dict[str, set[str]]:
+        user = [{"role": "user", "content": "u"}]
+        await store.record_exchange(exchange("early", user, "a", started_at=recent(9), finished_at=recent(8)))
+        await store.record_exchange(exchange("late", user, "a", started_at=recent(3), finished_at=recent(2)))
+        # A session the index does not know is invisible to an indexed listing.
+        await store.record_exchange(exchange("unindexed", user, "a", started_at=recent(3), finished_at=recent(2)))
+        client = redis.Redis.from_url(VALKEY_URL)
+        await client.zrem(store.index_key, "unindexed")
+        await client.aclose()
+
+        now = datetime.now(UTC)
+        found = {
+            "all": {e["session_id"] for e in await store.list_sessions()},
+            "last5": {e["session_id"] for e in await store.list_sessions(since=now - timedelta(minutes=5))},
+            "before_late": {
+                e["session_id"]
+                for e in await store.list_sessions(since=now - timedelta(minutes=9), until=now - timedelta(minutes=4))
+            },
+        }
+        await store.close()
+        return found
+
+    found = run(scenario())
+
+    assert found["all"] == {"early", "late"}
+    assert found["last5"] == {"late"}
+    assert found["before_late"] == {"early"}
+
+
+def test_session_list_scans_when_there_is_no_index(prefix: str) -> None:
+    """A store no indexing gateway has written to is listed by scanning."""
+
+    store = make_store(prefix)
+
+    async def scenario() -> set[str]:
+        user = [{"role": "user", "content": "u"}]
+        for session_id in ("one", "two"):
+            await store.record_exchange(exchange(session_id, user, "a", started_at=recent(3), finished_at=recent(2)))
+        client = redis.Redis.from_url(VALKEY_URL)
+        await client.delete(store.index_key)
+        await client.aclose()
+        found = {e["session_id"] for e in await store.list_sessions(since=datetime.now(UTC) - timedelta(minutes=5))}
+        await store.close()
+        return found
+
+    assert run(scenario()) == {"one", "two"}
+
+
+def test_index_drops_sessions_older_than_the_ttl(prefix: str) -> None:
+    """An entry older than the TTL is trimmed by the next write."""
+
+    store = make_store(prefix)
+
+    async def scenario() -> list[bytes]:
+        user = [{"role": "user", "content": "u"}]
+        client = redis.Redis.from_url(VALKEY_URL)
+        await client.zadd(store.index_key, {"gone": (datetime.now(UTC) - timedelta(hours=1)).timestamp()})
+        await store.record_exchange(exchange("fresh", user, "a", started_at=recent(2), finished_at=recent(1)))
+        members = await client.zrange(store.index_key, 0, -1)
+        await client.aclose()
+        await store.close()
+        return members
+
+    assert run(scenario()) == [b"fresh"]
 
 
 def test_legacy_record_is_served_untouched(prefix: str) -> None:

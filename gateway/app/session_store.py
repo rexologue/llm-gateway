@@ -24,6 +24,16 @@ because nothing is merged. Rebuilding a readable dialog is the reader's job.
 Writing never reads. One exchange is a single MULTI/EXEC of HSET, RPUSH and
 HINCRBY commands, so concurrent requests on one session cannot lose each
 other's turn, and the cost of a write does not grow with the session.
+
+One more key indexes the sessions by time, so a listing for a period reads
+only the sessions of that period:
+
+    {prefix}index                    ZSET  session id -> updated_at, epoch seconds
+
+It is written right after the session's own transaction, in a second one: the
+index has no share in the session's hash tag, so the two cannot be one MULTI on
+a cluster. An entry older than the TTL belongs to a session whose keys are gone
+and is trimmed on every write.
 """
 
 from __future__ import annotations
@@ -353,6 +363,13 @@ class SessionStore:
         )
 
 
+    @property
+    def index_key(self) -> str:
+        """Return the key of the sessions-by-time index."""
+
+        return f"{self.prefix}index"
+
+
     def session_id_from_meta_key(self, key: bytes | str) -> str:
         """Return the session id encoded in a ``…{<session_id>}:meta`` key."""
 
@@ -428,11 +445,37 @@ class SessionStore:
                 turn_cnt = int(replies[bool(blocks.messages) + bool(blocks.tools)])
                 set_span_attributes(span, valkey_result_span_attrs(updated=True, count=turn_cnt))
 
+            await self._index_session(exchange.session_id, exchange.finished_at)
             return SessionWriteResult(saved=True, turn_cnt=turn_cnt)
 
         except RedisError as exc:
             self._log_error("record_exchange", exc)
             return SessionWriteResult(saved=False)
+
+
+    async def _index_session(self, session_id: str, updated_at: str | None) -> None:
+        """Move one session to its latest activity in the sessions-by-time index.
+
+        ``GT`` only ever moves an entry forward, so a late write of an older
+        turn, or the backfill script, cannot move it back. A failure here costs
+        the session its place in period listings, never the turn: the turn is
+        already stored.
+        """
+
+        now = datetime.now(UTC).timestamp()
+        moment = _parse_iso(updated_at)
+        score = moment.timestamp() if moment is not None else now
+
+        def write(pipe: Any) -> None:
+            pipe.zadd(self.index_key, {session_id: score}, gt=True)
+            pipe.zremrangebyscore(self.index_key, "-inf", now - self.ttl_sec)
+            pipe.expire(self.index_key, self.ttl_sec)
+
+        try:
+            await self.store.execute(write)
+
+        except RedisError as exc:
+            self._log_error("index_session", exc)
 
 
     async def get_session(self, session_id: str) -> dict[str, Any] | None:
@@ -490,11 +533,54 @@ class SessionStore:
 
         A session is active in ``[since, until]`` when its lifetime overlaps it:
         it was created no later than ``until`` and last updated no earlier than
-        ``since``. Either bound may be omitted. Only metadata is read to decide,
-        and the counters are fetched for the sessions that made it through.
+        ``since``. Either bound may be omitted. The index yields the sessions
+        updated since ``since``; their metadata decides the rest, and the
+        counters are fetched for the sessions that made it through. Without an
+        index (a store no indexing gateway has written to yet) every session's
+        metadata is scanned instead.
         """
 
         self._require_enabled()
+
+        session_ids = await self._indexed_session_ids(since)
+        if session_ids is None:
+            session_ids = await self._scanned_session_ids()
+
+        return await self._summaries(session_ids, since=since, until=until)
+
+
+    async def _indexed_session_ids(self, since: datetime | None) -> list[str] | None:
+        """Return the ids of the sessions updated no earlier than ``since``.
+
+        None when there is no index to ask.
+        """
+
+        low = since.timestamp() if since is not None else "-inf"
+
+        def read(pipe: Any) -> None:
+            pipe.exists(self.index_key)
+            pipe.zrange(self.index_key, low, "+inf", byscore=True)
+
+        with tracer.start_as_current_span(
+            SPAN_VALKEY_OPERATION,
+            attributes=valkey_operation_span_attrs(
+                operation="range_sessions",
+                prefix=self.prefix,
+                record_id="index",
+            ),
+        ) as span:
+            exists, members = await self.store.execute(read, transaction=False)
+            set_span_attributes(span, valkey_result_span_attrs(count=len(members)))
+
+        if not exists:
+            return None
+
+        return [_text(member) for member in members]
+
+
+    async def _scanned_session_ids(self) -> list[str]:
+        """Return the ids of every stored session, by scanning for their metadata."""
+
         pattern = f"{self.prefix}{{*}}:meta"
 
         with tracer.start_as_current_span(
@@ -515,6 +601,28 @@ class SessionStore:
                     ]
                 )
             )
+            set_span_attributes(span, valkey_result_span_attrs(count=len(session_ids)))
+
+        return session_ids
+
+
+    async def _summaries(
+        self,
+        session_ids: list[str],
+        *,
+        since: datetime | None,
+        until: datetime | None,
+    ) -> list[dict[str, Any]]:
+        """Return the summaries of the given sessions active in ``[since, until]``."""
+
+        with tracer.start_as_current_span(
+            SPAN_VALKEY_OPERATION,
+            attributes=valkey_operation_span_attrs(
+                operation="read_sessions",
+                prefix=self.prefix,
+                count=len(session_ids),
+            ),
+        ) as span:
 
             def read_meta(pipe: Any) -> None:
                 for session_id in session_ids:
